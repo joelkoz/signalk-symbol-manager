@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0]
+
+### Changed
+- Declare the `signalk-category-plotter-extensions` App Store category, so the
+  plugin is listed under "Plotter Extensions" and is discoverable by plotter
+  hosts that search npm for installable extensions. No code change.
+- Replace the unrecognized `signalk-category-chart-utility` keyword with the
+  App Store's `signalk-category-utility` category.
+
 ## [1.2.1]
 
 ### Fixed
