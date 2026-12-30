@@ -274,16 +274,18 @@ The visual editor handles a focused set of SVG features. If you have a
 complex SVG (gradients, filters, intricate paths) that the editor would
 normalize away, use **Upload SVG** from the library list to add the file
 directly. You'll be asked to fill in the metadata in a small form. The file is
-sanitized and stored as-is, with no editor round-trip.
+sanitized and its drawing is stored as it is, with no editor round-trip. If the file
+doesn't give its size in pixels, the size is added.
 
 - The alias and name are filled in from the file name. No roles are ticked, so
   tick `note` or `waypoint` if you want to pick the symbol in Freeboard-SK.
 - The scale starts at 1 and the anchor at the center of the image. Change the
   anchor if another point should sit on the position, such as the tip of a pin.
+  If the preview is too big, type a smaller scale, such as 0.1.
 - Symbols uploaded with version 1.3 or earlier may have no anchor, and are then
   drawn off their position. To fix one, open it with **Edit**, which fills in the
-  center, and **Save**. If it is a complex SVG, delete it and upload it again
-  instead.
+  center, check the scale (its size on the chart can change), and **Save**. If it is
+  a complex SVG, delete it and upload it again instead.
 - Sanitizing removes scripts, links to other websites, and embedded fonts, so
   convert text that needs a special font to paths first. Pictures the SVG links to
   as separate files are not shown; embed them in the SVG instead.

@@ -32,7 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of 1. The anchor used to be left empty, so the symbol was drawn off its
   position. The example numbers in the empty Scale and Anchor boxes, which looked
   like real values, are gone. To fix a symbol uploaded earlier, open it with
-  **Edit** and save it, or upload it again.
+  **Edit**, check its scale and save it, or delete it and upload it again.
+- An uploaded SVG that doesn't give its size in pixels now gets one, so it has the
+  same size in the preview, the editor and on the chart.
+- Saving with only one of the two Anchor boxes filled in now shows an error. The
+  empty one used to be saved as 0.
 - SVG sanitizing now also removes links to outside files that are written without
   `https:` (such as `//example.com/a.png`) or with unusual spelling. Symbols
   already in the library are not changed until they are saved again.

@@ -8,7 +8,7 @@ import { AppConfig, SymbolDraft, SymbolMeta } from '../types'
 import { api } from '../api'
 import { Preview } from './Preview'
 import { MetadataFields, buildPayload } from './MetadataFields'
-import { applyFill, centerAnchor, currentFill, renderedSize } from '../svg'
+import { applyFill, currentFill, followCenter, withPixelSize } from '../svg'
 
 interface Props {
   draft: SymbolDraft
@@ -63,19 +63,14 @@ export function SymbolForm({ draft, config, onSaved, onCancel }: Props) {
     setBusy(true)
     try {
       const result = await api.sanitize(sourceText)
-      setSvg(result.svg)
-      const size = await renderedSize(result.svg)
-      // Follow a changed size, unless the user has set an anchor of their own.
-      const before = centerAnchor(
-        dims.width && dims.height ? { width: dims.width, height: dims.height } : null
-      )
-      const after = centerAnchor(size)
-      setMeta((m) =>
-        m.anchorX === before.x && m.anchorY === before.y
-          ? { ...m, anchorX: after.x, anchorY: after.y }
-          : m
-      )
-      setDims({ width: size?.width ?? null, height: size?.height ?? null })
+      const sized = withPixelSize(result.svg)
+      setSvg(sized.svg)
+      const before = { width: dims.width ?? 0, height: dims.height ?? 0 }
+      setMeta((m) => {
+        const a = followCenter({ x: m.anchorX, y: m.anchorY }, before, sized)
+        return { ...m, anchorX: a.x, anchorY: a.y }
+      })
+      setDims({ width: sized.width, height: sized.height })
       if (result.warnings.length) setError(`Sanitized: ${result.warnings.join('; ')}`)
     } catch (e) {
       setError((e as Error).message)

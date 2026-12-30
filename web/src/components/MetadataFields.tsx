@@ -397,6 +397,8 @@ export function buildPayload(
     scale = n
   }
   if (meta.anchorX.trim() !== '' || meta.anchorY.trim() !== '') {
+    if (meta.anchorX.trim() === '' || meta.anchorY.trim() === '')
+      return 'anchor needs both x and y'
     const ax = Number(meta.anchorX)
     const ay = Number(meta.anchorY)
     if (!Number.isFinite(ax) || !Number.isFinite(ay))

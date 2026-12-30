@@ -44,33 +44,84 @@ export function nominalSize(svgText: string): { width: number; height: number } 
   return null
 }
 
-// The size the browser draws the image at when no size is given, which is what a
-// chart does. It differs from nominalSize() for an SVG sized in mm or %, or one
-// with only a viewBox. Falls back to the nominal size if it can't be measured.
-export async function renderedSize(
-  svgText: string
-): Promise<{ width: number; height: number } | null> {
-  try {
-    const img = new Image()
-    img.src = svgToDataUrl(svgText)
-    await img.decode()
-    if (img.naturalWidth && img.naturalHeight) {
-      return { width: img.naturalWidth, height: img.naturalHeight }
-    }
-  } catch {
-    // not measurable; use the nominal size
-  }
-  return nominalSize(svgText)
+// Pixels per CSS length unit.
+const PX_PER_UNIT: Record<string, number> = {
+  '': 1,
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16
 }
 
-// Anchor fields for the center of an image, or empty fields if its size is
-// unknown.
-export function centerAnchor(
-  size: { width: number; height: number } | null
+// A width/height attribute in pixels, or null if it is missing, zero, or relative
+// (`100%`, `2em`).
+function toPixels(v: string | null): number | null {
+  const m = /^\s*\+?(\d*\.?\d+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(v ?? '')
+  const perUnit = m && PX_PER_UNIT[m[2].toLowerCase()]
+  return m && perUnit ? round2(Number(m[1]) * perUnit) || null : null
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+// The size in pixels to use for an SVG: its own width and height where it has them,
+// else its viewBox (keeping the proportions), else the CSS default of 300x150.
+export function pixelSize(
+  widthAttr: string | null,
+  heightAttr: string | null,
+  viewBox: [number, number, number, number] | null
+): { width: number; height: number } {
+  const w = toPixels(widthAttr)
+  const h = toPixels(heightAttr)
+  const vb = viewBox && viewBox[2] > 0 && viewBox[3] > 0 ? viewBox : null
+  if (vb) {
+    const ratio = vb[2] / vb[3]
+    return {
+      width: w ?? round2(h ? h * ratio : vb[2]),
+      height: h ?? round2(w ? w / ratio : vb[3])
+    }
+  }
+  return { width: w ?? 300, height: h ?? 150 }
+}
+
+// Give the SVG a plain pixel width and height. Browsers, the server and the visual
+// editor each read a missing or non-pixel size differently, and then disagree about
+// where the anchor is. Markup that already has a pixel size is returned unchanged.
+export function withPixelSize(svgText: string): {
+  svg: string
+  width: number
+  height: number
+} {
+  const { doc, svg } = parseSvg(svgText)
+  if (!svg) return { svg: svgText, ...pixelSize(null, null, null) }
+  const attrs = [svg.getAttribute('width'), svg.getAttribute('height')]
+  const size = pixelSize(attrs[0], attrs[1], svgSize(svgText).viewBox)
+  const isPlain = (v: string | null) =>
+    /^\s*\d*\.?\d+(px)?\s*$/i.test(v ?? '') && Number.parseFloat(v!) > 0
+  if (attrs.every(isPlain)) return { svg: svgText, ...size }
+  svg.setAttribute('width', String(size.width))
+  svg.setAttribute('height', String(size.height))
+  return { svg: new XMLSerializer().serializeToString(doc), ...size }
+}
+
+type Size = { width: number; height: number }
+
+// Anchor fields for the center of an image.
+export function centerAnchor(size: Size): { x: string; y: string } {
+  return { x: String(round2(size.width / 2)), y: String(round2(size.height / 2)) }
+}
+
+// The anchor after the image is replaced: it follows the center, unless the user
+// has set an anchor of their own.
+export function followCenter(
+  anchor: { x: string; y: string },
+  before: Size,
+  after: Size
 ): { x: string; y: string } {
-  if (!size) return { x: '', y: '' }
-  const half = (n: number) => String(Math.round((n / 2) * 100) / 100)
-  return { x: half(size.width), y: half(size.height) }
+  const old = centerAnchor(before)
+  return anchor.x === old.x && anchor.y === old.y ? centerAnchor(after) : anchor
 }
 
 // Recolor elements matching the template's fillTarget selector. Returns the new
