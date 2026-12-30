@@ -288,6 +288,9 @@ This is a normal Signal K WebApp shipped by the plugin package:
 
 - `package.json` must include the `signalk-webapp` keyword so Signal K Server
   discovers it as a webapp.
+- `package.json` must set the top-level key
+  `"signalk-plugin-enabled-by-default": true`, so a new install works without a
+  visit to the plugin configuration screen.
 - The compiled UI must be in `public/`.
 - Signal K Server serves that `public/` directory at `/<package-name>/`.
 - For this package, the manager UI path is:

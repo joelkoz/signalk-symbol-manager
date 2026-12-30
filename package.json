@@ -27,6 +27,7 @@
     "resource-provider",
     "freeboard"
   ],
+  "signalk-plugin-enabled-by-default": true,
   "signalk": {
     "appIcon": "assets/symbol-manager.png",
     "displayName": "Chart Symbol Manager",
