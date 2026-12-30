@@ -121,3 +121,35 @@ test('preserves data-* attributes (template fill target)', () => {
   )
   assert.ok(/data-fill="body"/.test(out.svg))
 })
+
+test('removes external references however they are spelled', () => {
+  const X = 'xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:x="http://www.w3.org/1999/xlink"'
+  for (const markup of [
+    '<image href="//evil.example/a.png"/>', // protocol-relative
+    '<image xlink:href="//evil.example/a.png"/>',
+    '<image href="  //evil.example/a.png"/>',
+    '<image href="/\\evil.example/a.png"/>', // browsers read \ as /
+    '<image href="/&#9;/evil.example/a.png"/>', // and drop tabs and newlines
+    '<image href="/&#10;/evil.example/a.png"/>',
+    '<image x:href="https://evil.example/a.png"/>', // xlink under another prefix
+    '<rect fill="URL(https://evil.example/a.svg#g)"/>' // CSS is case-insensitive
+  ]) {
+    const out = sanitizeSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg" ${X} width="10" height="10">${markup}</svg>`,
+      OPTS
+    )
+    assert.ok(!/evil/.test(out.svg), `kept an external reference: ${markup}`)
+    assert.ok(out.warnings.includes('removed external network reference(s)'), markup)
+  }
+})
+
+test('keeps fragment, data:image and relative references', () => {
+  for (const ref of ['#shape', 'data:image/png;base64,AAAA', '/a/b.png', './b.png', '../b.png']) {
+    const out = sanitizeSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="${ref}"/></svg>`,
+      OPTS
+    )
+    assert.ok(out.svg.includes(`href="${ref}"`), `dropped ${ref}`)
+    assert.deepEqual(out.warnings, [])
+  }
+})

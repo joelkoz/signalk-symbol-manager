@@ -41,9 +41,18 @@ const ALLOWED_ELEMENTS = new Set(
   ].map((n) => n.toLowerCase())
 )
 
-// Attributes that may carry a URL we want to vet.
-const URL_ATTRS = new Set(['href', 'xlink:href', 'src'])
-const SAFE_URL_RE = /^(#|data:image\/|\/|\.\/|\.\.\/)/i
+// Attributes that may carry a URL we want to vet, by local name: `xlink:href` can
+// be written with any prefix bound to the xlink namespace.
+const URL_ATTRS = new Set(['href', 'src'])
+const SAFE_URL_RE = /^(#|data:image\/|\/(?!\/)|\.\/|\.\.\/)/i
+
+// Compare the URL the way a browser reads it: tabs and newlines are dropped and
+// `\` counts as `/`, so `/\host` is the protocol-relative `//host`.
+function isSafeUrl(value: string): boolean {
+  return SAFE_URL_RE.test(
+    value.replace(/[\t\n\r]/g, '').trim().replace(/\\/g, '/')
+  )
+}
 
 // xmldom node type constants (DOM Level 1).
 const ELEMENT_NODE = 1
@@ -156,8 +165,8 @@ function scrubAttributes(el: XmlNode, warnings: Set<string>): void {
       warnings.add('removed inline event handler attribute(s)')
       continue
     }
-    if (URL_ATTRS.has(lower)) {
-      if (!SAFE_URL_RE.test(value.trim())) {
+    if (URL_ATTRS.has(lower.replace(/^.*:/, ''))) {
+      if (!isSafeUrl(value)) {
         toRemove.push(name)
         warnings.add('removed external network reference(s)')
         continue
@@ -168,7 +177,7 @@ function scrubAttributes(el: XmlNode, warnings: Set<string>): void {
       warnings.add('removed javascript: reference(s)')
       continue
     }
-    if (value.includes('url(')) {
+    if (/url\(/i.test(value)) {
       const next = stripExternalUrlRefs(value)
       if (next !== value) {
         toSet.push([name, next])
