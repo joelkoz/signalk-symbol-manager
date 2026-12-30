@@ -91,5 +91,8 @@
     "react-tag-input-component": "^2.0.2",
     "typescript": "^5.5.4",
     "vite": "^5.4.2"
+  },
+  "overrides": {
+    "canvas": "^3.2.0"
   }
 }
