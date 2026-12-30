@@ -34,7 +34,7 @@ for complex SVGs.
 > draw the anchor marker (the draggable anchor lives on the editor canvas only).
 
 ## General requirements
-Node.js 22.5+ is required because the plugin uses Node's integrated
+Node.js 22.13+ is required because the plugin uses Node's integrated
 `node:sqlite` support for user-managed symbol metadata.
 
 The package is both a normal Signal K server plugin and a Signal K WebApp. Its
@@ -258,7 +258,7 @@ resourceKey === `${namespace}:${id}`
 
 ## Data Storage
 
-The plugin must use Node.js 22.5+ integrated `node:sqlite` support for
+The plugin must use Node.js 22.13+ integrated `node:sqlite` support for
 user-managed symbol metadata persistence.
 
 Runtime data must live in the Signal K plugin data directory. Do not commit user
@@ -647,6 +647,7 @@ Verification must include:
 
 ## Assumptions And Defaults
 
-- Node requirement for the plugin is `>=22.5.0` because it uses `node:sqlite`.
+- Node requirement for the plugin is `>=22.13.0` because it uses `node:sqlite`,
+  which needs the `--experimental-sqlite` flag on 22.5 to 22.12.
 - Supports SVG only; no PNG sprite generation, MapLibre sprite metadata, or S-57/ENC portrayal.
 - Fabric.js visual editing may normalize complex uploaded SVGs. The plugin must preserve a source/upload path so users are not blocked when Fabric cannot round-trip an SVG cleanly.
