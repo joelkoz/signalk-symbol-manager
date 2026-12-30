@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Updating the plugin no longer leaves it using dependency versions with known
+  vulnerabilities. An update to 1.4.0 kept older copies of `proxy-addr` (critical), `body-parser`,
+  `qs` and `@xmldom/xmldom` that were already installed. The plugin no longer
+  depends on Express, which brought in the first three, because Signal K Server
+  provides what it was used for. `@xmldom/xmldom` must now be 0.9.12 or newer.
+  Another installed plugin that uses Express may still keep its own copies.
+
 ## [1.4.0]
 
 ### Added

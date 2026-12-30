@@ -75,8 +75,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "@xmldom/xmldom": "^0.9.6",
-    "express": "^4.21.2"
+    "@xmldom/xmldom": "^0.9.12"
   },
   "devDependencies": {
     "@signalk/server-api": "^2.10.1",
