@@ -103,6 +103,10 @@ using:
 app.registerResourceProvider({ type: 'symbols', methods: ... })
 ```
 
+Register on every `start()`, not only the first. Signal K Server un-registers a
+plugin's resource providers each time it stops the plugin, including on every
+settings save.
+
 The provider must implement all four provider methods:
 
 ```text
