@@ -15,7 +15,7 @@
 //     POST   /api/symbols/:ref/duplicate  -> duplicate
 //     DELETE /api/symbols/:ref            -> delete
 
-import express, { IRouter, Request, Response, Application } from 'express'
+import type { IRouter, Request, Response, Application } from 'express'
 import { SymbolService } from './service'
 import { loadTemplates } from './templates'
 import { ValidationError } from './symbolKey'
@@ -80,7 +80,8 @@ export function registerPublicAssetRoute(
 }
 
 // Manager CRUD API. Mounted under /plugins/<id>; the server enforces admin auth
-// on that prefix, so this router adds no auth of its own.
+// on that prefix, so these routes add no auth of their own. The server has also
+// parsed the JSON body by then, so the plugin needs no Express of its own.
 export function registerManagerApi(
   router: IRouter,
   getService: GetService,
@@ -92,10 +93,7 @@ export function registerManagerApi(
   })
   const ref = (req: Request) => req.params.ref
 
-  const api = express.Router()
-  api.use(express.json({ limit: '4mb' }))
-
-  api.get('/config', (_req, res) =>
+  router.get('/api/config', (_req, res) =>
     send(res, log, () => ({
       defaultNamespace: getService().defaultNamespace || DEFAULT_NAMESPACE,
       roles: SYMBOL_ROLES,
@@ -103,32 +101,32 @@ export function registerManagerApi(
     }))
   )
 
-  api.get('/templates', (_req, res) => send(res, log, () => loadTemplates()))
+  router.get('/api/templates', (_req, res) => send(res, log, () => loadTemplates()))
 
-  api.post('/sanitize', (req, res) =>
+  router.post('/api/sanitize', (req, res) =>
     send(res, log, () => getService().sanitize(req.body?.svg))
   )
 
-  api.get('/symbols', (_req, res) =>
+  router.get('/api/symbols', (_req, res) =>
     send(res, log, () => getService().list().map(managerView))
   )
 
-  api.get('/symbols/:ref', (req, res) =>
+  router.get('/api/symbols/:ref', (req, res) =>
     send(res, log, () => managerView(getService().resolve(ref(req))))
   )
 
-  api.post('/symbols', (req, res) =>
+  router.post('/api/symbols', (req, res) =>
     send(res, log, () => {
       res.status(201)
       return managerView(getService().create(req.body))
     })
   )
 
-  api.put('/symbols/:ref', (req, res) =>
+  router.put('/api/symbols/:ref', (req, res) =>
     send(res, log, () => managerView(getService().update(ref(req), req.body)))
   )
 
-  api.post('/symbols/:ref/duplicate', (req, res) =>
+  router.post('/api/symbols/:ref/duplicate', (req, res) =>
     send(res, log, () => {
       res.status(201)
       return managerView(
@@ -137,12 +135,10 @@ export function registerManagerApi(
     })
   )
 
-  api.delete('/symbols/:ref', (req, res) =>
+  router.delete('/api/symbols/:ref', (req, res) =>
     send(res, log, () => {
       getService().delete(ref(req))
       return { deleted: ref(req) }
     })
   )
-
-  router.use('/api', api)
 }

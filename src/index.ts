@@ -11,7 +11,7 @@
 // plugin never serves the UI through registerWithRouter().
 
 import path from 'node:path'
-import { Application } from 'express'
+import type { Application } from 'express'
 import {
   Plugin,
   ServerAPI,
