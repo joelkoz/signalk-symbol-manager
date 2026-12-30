@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Alias suggestions for six more Binnacle icons: `binnacle:waypoint` (its default
+  waypoint marker), `binnacle:services`, `binnacle:ramp`, `binnacle:navaid`,
+  `binnacle:structure` and `binnacle:generic`.
+
+### Changed
+- The plugin is now enabled by default, so a new install works after the server
+  restart with no visit to the plugin configuration screen. An existing install
+  whose settings were never saved is also turned on; one that was switched off
+  stays off.
+- README brought up to date with the current plugin and Freeboard-SK 3.6. The
+  instructions for replacing a built-in icon now use an `fsk:<id>` alias (the old
+  ones did not work), and the Aliases table, the Circle template, the `custom`
+  default namespace and the storage paths are documented.
+- The declared Node.js requirement is now 22.13 instead of 22.5. The plugin
+  cannot load on 22.5 to 22.12, where Node's built-in SQLite is behind a flag.
+
+### Fixed
+- Symbols no longer disappear from Freeboard-SK and other apps after the
+  plugin's settings are saved, or after it is switched off and on again.
+  Previously they stayed missing until the server was restarted.
+- SVG sanitizing now also removes links to outside files that are written without
+  `https:` (such as `//example.com/a.png`) or with unusual spelling. Symbols
+  already in the library are not changed until they are saved again.
+
 ## [1.3.0]
 
 ### Changed
