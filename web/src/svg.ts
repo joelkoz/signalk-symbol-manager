@@ -44,6 +44,35 @@ export function nominalSize(svgText: string): { width: number; height: number } 
   return null
 }
 
+// The size the browser draws the image at when no size is given, which is what a
+// chart does. It differs from nominalSize() for an SVG sized in mm or %, or one
+// with only a viewBox. Falls back to the nominal size if it can't be measured.
+export async function renderedSize(
+  svgText: string
+): Promise<{ width: number; height: number } | null> {
+  try {
+    const img = new Image()
+    img.src = svgToDataUrl(svgText)
+    await img.decode()
+    if (img.naturalWidth && img.naturalHeight) {
+      return { width: img.naturalWidth, height: img.naturalHeight }
+    }
+  } catch {
+    // not measurable; use the nominal size
+  }
+  return nominalSize(svgText)
+}
+
+// Anchor fields for the center of an image, or empty fields if its size is
+// unknown.
+export function centerAnchor(
+  size: { width: number; height: number } | null
+): { x: string; y: string } {
+  if (!size) return { x: '', y: '' }
+  const half = (n: number) => String(Math.round((n / 2) * 100) / 100)
+  return { x: half(size.width), y: half(size.height) }
+}
+
 // Recolor elements matching the template's fillTarget selector. Returns the new
 // SVG markup, or the original if nothing matched.
 export function applyFill(svgText: string, selector: string, color: string): string {

@@ -403,6 +403,11 @@ symbol is assigned `note`, `waypoint`, or `map-marker` role, the save flow must
 require valid `scale` and `anchor` values before the symbol is exposed through
 the resource provider.
 
+The upload form must start with a scale of 1 and the center of the image, at the
+size the browser draws it, as the anchor. Consumers pin a symbol with no anchor by
+its top-left corner. Empty number fields must not show example numbers, which can
+be mistaken for values.
+
 
 ### SVG Editor View
 

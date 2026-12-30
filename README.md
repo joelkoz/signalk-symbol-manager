@@ -277,10 +277,16 @@ directly. You'll be asked to fill in the metadata in a small form. The file is
 sanitized and stored as-is, with no editor round-trip.
 
 - The alias and name are filled in from the file name. No roles are ticked, so
-  tick `note` or `waypoint` if you want to pick the symbol in Freeboard-SK, and
-  then fill in the scale and anchor.
-- Sanitizing removes scripts and anything loaded from outside the file. Embedded
-  fonts are removed too, so convert text that needs one to paths first.
+  tick `note` or `waypoint` if you want to pick the symbol in Freeboard-SK.
+- The scale starts at 1 and the anchor at the center of the image. Change the
+  anchor if another point should sit on the position, such as the tip of a pin.
+- Symbols uploaded with version 1.3 or earlier may have no anchor, and are then
+  drawn off their position. To fix one, open it with **Edit**, which fills in the
+  center, and **Save**. If it is a complex SVG, delete it and upload it again
+  instead.
+- Sanitizing removes scripts, links to other websites, and embedded fonts, so
+  convert text that needs a special font to paths first. Pictures the SVG links to
+  as separate files are not shown; embed them in the SVG instead.
 - **Edit** always opens the visual editor, even for an uploaded symbol, and saving
   there rewrites the SVG. Set all the aliases and other metadata in the upload
   form. To change a complex symbol later, delete it and upload it again.

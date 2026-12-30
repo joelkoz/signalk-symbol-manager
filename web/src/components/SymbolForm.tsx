@@ -8,7 +8,7 @@ import { AppConfig, SymbolDraft, SymbolMeta } from '../types'
 import { api } from '../api'
 import { Preview } from './Preview'
 import { MetadataFields, buildPayload } from './MetadataFields'
-import { applyFill, currentFill, nominalSize } from '../svg'
+import { applyFill, centerAnchor, currentFill, renderedSize } from '../svg'
 
 interface Props {
   draft: SymbolDraft
@@ -64,8 +64,18 @@ export function SymbolForm({ draft, config, onSaved, onCancel }: Props) {
     try {
       const result = await api.sanitize(sourceText)
       setSvg(result.svg)
-      const n = nominalSize(result.svg)
-      setDims({ width: n?.width ?? null, height: n?.height ?? null })
+      const size = await renderedSize(result.svg)
+      // Follow a changed size, unless the user has set an anchor of their own.
+      const before = centerAnchor(
+        dims.width && dims.height ? { width: dims.width, height: dims.height } : null
+      )
+      const after = centerAnchor(size)
+      setMeta((m) =>
+        m.anchorX === before.x && m.anchorY === before.y
+          ? { ...m, anchorX: after.x, anchorY: after.y }
+          : m
+      )
+      setDims({ width: size?.width ?? null, height: size?.height ?? null })
       if (result.warnings.length) setError(`Sanitized: ${result.warnings.join('; ')}`)
     } catch (e) {
       setError((e as Error).message)

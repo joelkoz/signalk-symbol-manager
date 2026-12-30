@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Symbols no longer disappear from Freeboard-SK and other apps after the
   plugin's settings are saved, or after it is switched off and on again.
   Previously they stayed missing until the server was restarted.
+- **Upload SVG** now fills in the center of the image as the anchor, and a scale
+  of 1. The anchor used to be left empty, so the symbol was drawn off its
+  position. The example numbers in the empty Scale and Anchor boxes, which looked
+  like real values, are gone. To fix a symbol uploaded earlier, open it with
+  **Edit** and save it, or upload it again.
 - SVG sanitizing now also removes links to outside files that are written without
   `https:` (such as `//example.com/a.png`) or with unusual spelling. Symbols
   already in the library are not changed until they are saved again.
