@@ -129,3 +129,28 @@ test('known alias catalog does not leak Freeboard-only ids into Binnacle', () =>
     ['binnacle:dive-site', 'binnacle:diver-down']
   )
 })
+
+test("known alias catalog includes Binnacle's default marker and icon picker ids", () => {
+  const { KNOWN_ALIASES } = loadKnownAliases()
+  const labels = KNOWN_ALIASES.map((m) => m.label)
+
+  // `waypoint` is Binnacle's default waypoint marker; the rest are every
+  // category in its icon picker.
+  for (const id of [
+    'waypoint',
+    'anchorage',
+    'marina',
+    'fuel',
+    'services',
+    'inlet',
+    'ramp',
+    'bridge',
+    'hazard',
+    'navaid',
+    'structure',
+    'generic'
+  ]) {
+    assert.ok(labels.includes(`binnacle:${id}`), `binnacle:${id} is missing`)
+  }
+  assert.equal(new Set(labels).size, labels.length, 'duplicate alias in the catalog')
+})
