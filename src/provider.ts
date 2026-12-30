@@ -16,8 +16,8 @@ interface ResourceProviderMethods {
 const READ_ONLY_MESSAGE =
   'The symbols resource provider is read-only. Manage symbols via the Symbol Manager web app / plugin API.'
 
-// `getService` resolves the live service lazily so the provider keeps working
-// across plugin restarts (the methods are registered with the server once).
+// `getService` resolves the live service lazily, so the methods never hold on to
+// a store that was closed when the plugin stopped.
 export function createSymbolProviderMethods(
   getService: () => SymbolService
 ): ResourceProviderMethods {

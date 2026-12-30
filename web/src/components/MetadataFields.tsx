@@ -337,7 +337,6 @@ export function MetadataFields({
               <input
                 value={meta.scale}
                 onChange={(e) => onChange({ scale: e.target.value })}
-                placeholder="0.65"
               />
             </label>
             <div className="anchor-fields">
@@ -346,7 +345,6 @@ export function MetadataFields({
                 <input
                   value={meta.anchorX}
                   onChange={(e) => onChange({ anchorX: e.target.value })}
-                  placeholder="1"
                 />
               </label>
               <label>
@@ -354,7 +352,6 @@ export function MetadataFields({
                 <input
                   value={meta.anchorY}
                   onChange={(e) => onChange({ anchorY: e.target.value })}
-                  placeholder="37"
                 />
               </label>
             </div>
@@ -400,6 +397,8 @@ export function buildPayload(
     scale = n
   }
   if (meta.anchorX.trim() !== '' || meta.anchorY.trim() !== '') {
+    if (meta.anchorX.trim() === '' || meta.anchorY.trim() === '')
+      return 'anchor needs both x and y'
     const ax = Number(meta.anchorX)
     const ay = Number(meta.anchorY)
     if (!Number.isFinite(ax) || !Number.isFinite(ay))

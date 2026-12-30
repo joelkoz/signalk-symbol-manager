@@ -12,7 +12,7 @@ import {
   SymbolView,
   parseAliasRow
 } from './types'
-import { nominalSize } from './svg'
+import { centerAnchor, nominalSize, withPixelSize } from './svg'
 import { SymbolList } from './components/SymbolList'
 import { TemplatePicker } from './components/TemplatePicker'
 import { SymbolForm } from './components/SymbolForm'
@@ -116,7 +116,7 @@ export function App() {
     try {
       const text = await file.text()
       const result = await api.sanitize(text)
-      const n = nominalSize(result.svg)
+      const sized = withPixelSize(result.svg)
       const baseId = file.name
         .replace(/\.svg$/i, '')
         .replace(/[^A-Za-z0-9_-]/g, '-')
@@ -132,13 +132,15 @@ export function App() {
         description: '',
         roles: [],
         tags: [],
-        scale: '',
-        anchor: { x: '', y: '' },
+        // Consumers pin a symbol with no anchor by its top-left corner, so start
+        // from the center, and from the scale the preview shows.
+        scale: '1',
+        anchor: centerAnchor(sized),
         gpxType: '',
         gpxSym: '',
-        svg: result.svg,
-        width: n?.width ?? null,
-        height: n?.height ?? null
+        svg: sized.svg,
+        width: sized.width,
+        height: sized.height
       }
       if (result.warnings.length) {
         setError(`Uploaded SVG sanitized: ${result.warnings.join('; ')}`)

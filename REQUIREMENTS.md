@@ -34,7 +34,7 @@ for complex SVGs.
 > draw the anchor marker (the draggable anchor lives on the editor canvas only).
 
 ## General requirements
-Node.js 22.5+ is required because the plugin uses Node's integrated
+Node.js 22.13+ is required because the plugin uses Node's integrated
 `node:sqlite` support for user-managed symbol metadata.
 
 The package is both a normal Signal K server plugin and a Signal K WebApp. Its
@@ -102,6 +102,10 @@ using:
 ```js
 app.registerResourceProvider({ type: 'symbols', methods: ... })
 ```
+
+Register on every `start()`, not only the first. Signal K Server un-registers a
+plugin's resource providers each time it stops the plugin, including on every
+settings save.
 
 The provider must implement all four provider methods:
 
@@ -254,7 +258,7 @@ resourceKey === `${namespace}:${id}`
 
 ## Data Storage
 
-The plugin must use Node.js 22.5+ integrated `node:sqlite` support for
+The plugin must use Node.js 22.13+ integrated `node:sqlite` support for
 user-managed symbol metadata persistence.
 
 Runtime data must live in the Signal K plugin data directory. Do not commit user
@@ -284,6 +288,9 @@ This is a normal Signal K WebApp shipped by the plugin package:
 
 - `package.json` must include the `signalk-webapp` keyword so Signal K Server
   discovers it as a webapp.
+- `package.json` must set the top-level key
+  `"signalk-plugin-enabled-by-default": true`, so a new install works without a
+  visit to the plugin configuration screen.
 - The compiled UI must be in `public/`.
 - Signal K Server serves that `public/` directory at `/<package-name>/`.
 - For this package, the manager UI path is:
@@ -395,6 +402,13 @@ Direct upload must still collect or confirm map-marker metadata. If the uploaded
 symbol is assigned `note`, `waypoint`, or `map-marker` role, the save flow must
 require valid `scale` and `anchor` values before the symbol is exposed through
 the resource provider.
+
+The upload form must start with a scale of 1 and the center of the image as the
+anchor. Consumers pin a symbol with no anchor by its top-left corner. An SVG
+without a plain pixel `width` and `height` must be given them before it is saved,
+because browsers, the server and the visual editor each read other sizes
+differently, and the stored size and the anchor must use the same pixels. Empty
+number fields must not show example numbers, which can be mistaken for values.
 
 
 ### SVG Editor View
@@ -643,6 +657,7 @@ Verification must include:
 
 ## Assumptions And Defaults
 
-- Node requirement for the plugin is `>=22.5.0` because it uses `node:sqlite`.
+- Node requirement for the plugin is `>=22.13.0` because it uses `node:sqlite`,
+  which needs the `--experimental-sqlite` flag on 22.5 to 22.12.
 - Supports SVG only; no PNG sprite generation, MapLibre sprite metadata, or S-57/ENC portrayal.
 - Fabric.js visual editing may normalize complex uploaded SVGs. The plugin must preserve a source/upload path so users are not blocked when Fabric cannot round-trip an SVG cleanly.

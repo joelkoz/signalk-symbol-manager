@@ -120,7 +120,13 @@ const KNOWN_ALIAS_PAIRS: Array<[namespace: string, id: string]> = [
   ['binnacle', 'navigation-structure'],
   ['binnacle', 'fuel'],
   ['binnacle', 'tunnel'],
-  ['binnacle', 'waterway-guage']
+  ['binnacle', 'waterway-guage'],
+  ['binnacle', 'waypoint'],
+  ['binnacle', 'services'],
+  ['binnacle', 'ramp'],
+  ['binnacle', 'navaid'],
+  ['binnacle', 'structure'],
+  ['binnacle', 'generic']
 ]
 
 export const KNOWN_ALIASES: KnownAlias[] = KNOWN_ALIAS_PAIRS.map(

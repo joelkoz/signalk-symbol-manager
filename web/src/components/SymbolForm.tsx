@@ -8,7 +8,7 @@ import { AppConfig, SymbolDraft, SymbolMeta } from '../types'
 import { api } from '../api'
 import { Preview } from './Preview'
 import { MetadataFields, buildPayload } from './MetadataFields'
-import { applyFill, currentFill, nominalSize } from '../svg'
+import { applyFill, currentFill, followCenter, withPixelSize } from '../svg'
 
 interface Props {
   draft: SymbolDraft
@@ -63,9 +63,14 @@ export function SymbolForm({ draft, config, onSaved, onCancel }: Props) {
     setBusy(true)
     try {
       const result = await api.sanitize(sourceText)
-      setSvg(result.svg)
-      const n = nominalSize(result.svg)
-      setDims({ width: n?.width ?? null, height: n?.height ?? null })
+      const sized = withPixelSize(result.svg)
+      setSvg(sized.svg)
+      const before = { width: dims.width ?? 0, height: dims.height ?? 0 }
+      setMeta((m) => {
+        const a = followCenter({ x: m.anchorX, y: m.anchorY }, before, sized)
+        return { ...m, anchorX: a.x, anchorY: a.y }
+      })
+      setDims({ width: sized.width, height: sized.height })
       if (result.warnings.length) setError(`Sanitized: ${result.warnings.join('; ')}`)
     } catch (e) {
       setError((e as Error).message)

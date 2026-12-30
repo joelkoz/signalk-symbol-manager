@@ -40,7 +40,6 @@ const DEFAULT_MAX_SVG_BYTES = 256 * 1024
 module.exports = (app: SymbolManagerApp): Plugin => {
   let store: SymbolStore | null = null
   let service: SymbolService | null = null
-  let providerRegistered = false
   let assetRouteRegistered = false
 
   const log = (msg: string) => app.error(`${PROVIDER_ID}: ${msg}`)
@@ -50,8 +49,8 @@ module.exports = (app: SymbolManagerApp): Plugin => {
       ? app.getDataDirPath()
       : path.join(app.config.configPath, 'plugin-config-data', PROVIDER_ID)
 
-  // The provider methods and the public asset route are registered once and
-  // resolve the live service lazily, so they survive plugin restarts.
+  // The provider methods and the public asset route resolve the live service
+  // lazily. The route is added once and survives plugin restarts.
   const getService = (): SymbolService => {
     if (!service) {
       throw new ValidationError('Symbol Manager is not running', 503)
@@ -59,8 +58,9 @@ module.exports = (app: SymbolManagerApp): Plugin => {
     return service
   }
 
+  // Called on every start: the server un-registers a plugin's resource providers
+  // each time it stops the plugin, which includes every settings save.
   const registerProvider = () => {
-    if (providerRegistered) return
     if (typeof app.registerResourceProvider !== 'function') {
       log('server has no resource provider registry; skipping registration')
       return
@@ -70,7 +70,6 @@ module.exports = (app: SymbolManagerApp): Plugin => {
         type: 'symbols',
         methods: createSymbolProviderMethods(getService)
       })
-      providerRegistered = true
     } catch (e) {
       log(`resource provider registration failed: ${(e as Error).message}`)
     }

@@ -27,6 +27,7 @@
     "resource-provider",
     "freeboard"
   ],
+  "signalk-plugin-enabled-by-default": true,
   "signalk": {
     "appIcon": "assets/symbol-manager.png",
     "displayName": "Chart Symbol Manager",
@@ -71,7 +72,7 @@
   },
   "homepage": "https://github.com/joelkoz/signalk-symbol-manager#readme",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.13.0"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.6",
@@ -90,5 +91,8 @@
     "react-tag-input-component": "^2.0.2",
     "typescript": "^5.5.4",
     "vite": "^5.4.2"
+  },
+  "overrides": {
+    "canvas": "^3.2.0"
   }
 }
