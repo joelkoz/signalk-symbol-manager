@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `fsk:default` (notes that have no icon), `fsk:vessel-self-right` and
   `fsk:vessel-self-left` are added. `fsk:diver-down`, which isn't a Freeboard-SK
   icon, is removed.
+- A symbol with a clip path that refers to itself no longer freezes the editor. Nor does
+  one that uses the same clip path on a shape and on the group around it.
+- A symbol in which the shape inside a clip path has a clip path of its own opens in the
+  editor. It used to give an error.
 
 ## [1.4.1]
 

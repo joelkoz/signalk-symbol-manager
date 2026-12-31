@@ -28,7 +28,8 @@ function load(name) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
   }).outputText
   const module = { exports: {} }
-  new Function('module', 'exports', 'require', compiled)(module, module.exports, require)
+  const req = (id) => (id.startsWith('./') ? load(`${id.slice(2)}.ts`) : require(id))
+  new Function('module', 'exports', 'require', compiled)(module, module.exports, req)
   return module.exports
 }
 load('helpers.ts') // sets the editor's default origin
@@ -299,4 +300,206 @@ test('nonsense in the numbers does not stop a symbol from opening', async () => 
       '<tspan x="4" y="1e12">C</tspan></text>'
   )
   assert.equal(far.text, 'A\nB\nC')
+})
+
+// Loads the SVG as the editor does after an upload, and as it does for a symbol that is
+// already in the library. A loop in Fabric never gives control back, so a limit on the
+// number of shapes ends it: without one, a failure here would fill the memory.
+async function loadClipped(body) {
+  const stored = wrap(body)
+  const results = []
+  for (const svg of [sanitizeSvg(stored, { maxBytes: 100000 }).svg, stored]) {
+    let shapes = 0
+    fabric.classRegistry.setSVGClass(
+      { fromElement: (...args) => {
+        if (++shapes > 100) throw new Error('endless loop')
+        return fabric.Rect.fromElement(...args)
+      } },
+      'rect'
+    )
+    try {
+      results.push((await loadSvgObjects(svg)).objects)
+    } finally {
+      fabric.classRegistry.setSVGClass(fabric.Rect, 'rect')
+    }
+  }
+  assert.deepEqual(results[0].map(clipWidths), results[1].map(clipWidths))
+  return results[0]
+}
+
+// The width of every clip path that applies to the object, from the inside out.
+const clipWidths = ({ clipPath }) => (clipPath ? [clipPath.width, ...clipWidths(clipPath)] : [])
+
+// The center of every one. Fabric places a clip path relative to the center of what it clips.
+const clipCenters = ({ clipPath }, outer) => {
+  if (!clipPath) return []
+  const matrix = fabric.util.multiplyTransformMatrices(outer, clipPath.calcTransformMatrix())
+  return [...matrix.slice(4), ...clipCenters(clipPath, matrix)]
+}
+
+const clipPath = (id, width, attributes = '', shapeAttributes = '') =>
+  `<clipPath id="${id}" ${attributes}><rect width="${width}" height="9" ${shapeAttributes}/></clipPath>`
+const clippedBy = (id) => `clip-path="url(#${id})"`
+const shape = (attributes = '') => `<rect width="20" height="20" ${attributes}/>`
+
+test('a clip path that refers to itself does not hang the editor', async () => {
+  const cases = [
+    clipPath('a', 9, '', clippedBy('a')),
+    clipPath('a', 9, clippedBy('a')),
+    clipPath('a', 9, '', `clip-path="url('#a')"`),
+    clipPath('a', 9, '', 'style="fill: red; clip-path: url(#a)"'),
+    '<style>.c { fill: red; clip-path: url(#a) }</style>' + clipPath('a', 9, '', 'class="c"'),
+    '<style>/* all */ rect { clip-path: url(#a) }</style>' + clipPath('a', 9),
+    `<clipPath id="a"><g ${clippedBy('a')}><rect width="9" height="9"/></g></clipPath>`,
+    // Fabric takes the last one with the id.
+    clipPath('a', 5) + clipPath('a', 9, '', clippedBy('a')),
+    // Without the comment, the two halves would be a clip-path.
+    `<style>.x { clip-path: none } g rect { cl//**/* */ip-path: url(#a) }</style>${clipPath('a', 9)}`
+  ]
+  for (const body of cases) {
+    const objects = await loadClipped(body + shape(clippedBy('a')))
+    assert.deepEqual(objects.map(clipWidths), [[9]], body)
+  }
+})
+
+test('clip paths that refer to each other do not hang the editor', async () => {
+  const two = await loadClipped(
+    clipPath('a', 9, clippedBy('b')) + clipPath('b', 8, clippedBy('a')) + shape(clippedBy('a'))
+  )
+  assert.deepEqual(two.map(clipWidths), [[9, 8]])
+  const three = await loadClipped(
+    clipPath('a', 9, clippedBy('b')) + clipPath('b', 8, clippedBy('c')) +
+      clipPath('c', 7, 'style="clip-path: url(#a)"') + shape(clippedBy('b'))
+  )
+  assert.deepEqual(three.map(clipWidths), [[8, 7]])
+  const onTheShapes = await loadClipped(
+    clipPath('a', 9, '', clippedBy('b')) + clipPath('b', 8, '', clippedBy('a')) + shape(clippedBy('a'))
+  )
+  assert.deepEqual(onTheShapes.map(clipWidths), [[9, 8]])
+})
+
+test('an id that is missing or used twice does not hide a loop', async () => {
+  const cases = [
+    `<clipPath><rect width="9" height="9" ${clippedBy('null')}/></clipPath>${shape(clippedBy('null'))}`,
+    `<use id="x" href="#s"/>${clipPath('a', 9)}<g id="x" ${clippedBy('a')}>${shape()}<use href="#x"/></g>` +
+      `<defs>${shape('id="s"')}</defs>`,
+    clipPath('a', 5, '', clippedBy('a')) + `<g id="x">${clipPath('a', 9)}</g><use href="#x"/>` +
+      shape(clippedBy('a'))
+  ]
+  for (const body of cases) await loadClipped(body)
+  // A <use> takes a shape out of its <clipPath>, into a group with the same clip path.
+  const used = await loadClipped(
+    `<clipPath id="b">${shape(`id="s" ${clippedBy('a')}`)}</clipPath>${clipPath('a', 9)}` +
+      `<g ${clippedBy('a')}><use href="#s"/></g>`
+  )
+  assert.deepEqual(used.map(clipWidths), [[9, 9]])
+})
+
+test('circular <use> and gradient references do not stop a symbol from opening', async () => {
+  const cases = [
+    // body, clip paths of the objects
+    [`${clipPath('a', 9)}<g id="u" ${clippedBy('a')}>${shape()}<use href="#u"/></g>`, [[9]]],
+    [`<clipPath id="a"><use href="#s"/></clipPath>${shape(`id="s" ${clippedBy('a')}`)}`, [[]]],
+    [`${shape(`id="s" ${clippedBy('a')}`)}<clipPath id="a"><use href="#s"/></clipPath>`, [[]]],
+    ['<g id="x"><use href="#y"/></g><g id="y"><use href="#x"/></g>' + shape(), [[]]],
+    // The <use> after a circular one is still drawn.
+    [`<g id="u"><use href="#u"/></g><defs>${shape('id="s"')}</defs><use href="#s"/>`, [[]]],
+    ['<linearGradient id="g" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#h"/>' +
+      '<linearGradient id="h" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#g"/>' +
+      shape('fill="url(#g)"'), [[]]]
+  ]
+  for (const [body, expected] of cases) {
+    assert.deepEqual((await loadClipped(body)).map(clipWidths), expected, body)
+  }
+})
+
+test('valid clip paths still apply, nested ones too', async () => {
+  const a = clipPath('a', 9)
+  const b = clipPath('b', 8)
+  const cases = [
+    [a + shape(clippedBy('a')), [[9]]],
+    [a + shape('style="fill: red; clip-path: url(#a); stroke: blue"'), [[9]]],
+    [`<style>.c { clip-path: url(#a); fill: red }</style>${a}${shape('class="c"')}`, [[9]]],
+    [a + shape(clippedBy('a')) + shape(clippedBy('a')), [[9], [9]]],
+    [clipPath('a', 9, clippedBy('b')) + b + shape(clippedBy('a')), [[9, 8]]],
+    [`${a}${b}<g ${clippedBy('a')}>${shape(clippedBy('b'))}${shape()}</g>`, [[8, 9], [9]]],
+    // The same clip path on a shape and the group around it is not circular.
+    [`${a}<g ${clippedBy('a')}>${shape(clippedBy('a'))}</g>`, [[9, 9]]],
+    [`${a}${b}<g ${clippedBy('b')}><g ${clippedBy('a')}>${shape(clippedBy('a'))}</g></g>`, [[9, 9, 8]]],
+    [`${a}<defs>${shape(`id="s" ${clippedBy('a')}`)}</defs><g ${clippedBy('a')}><use href="#s"/></g>`, [[9, 9]]],
+    // An empty clip-path has no effect.
+    [`${a}<g ${clippedBy('a')}><g clip-path="">${shape(clippedBy('a'))}</g></g>`, [[9, 9]]],
+    [`${a}<g ${clippedBy('a')}><g style="clip-path:">${shape(clippedBy('a'))}</g></g>`, [[9, 9]]],
+    // A clip path on the shape in a clip path
+    [clipPath('a', 9, '', clippedBy('b')) + b + shape(clippedBy('a')), [[9, 8]]],
+    [clipPath('a', 9, '', clippedBy('b')) + clipPath('b', 8, '', clippedBy('c')) +
+      clipPath('c', 7) + `<g ${clippedBy('d')}>${shape(clippedBy('a'))}</g>` + clipPath('d', 6), [[9, 8, 7, 6]]],
+    [`${a}${clipPath('b', 8, '', clippedBy('a'))}<g id="p" ${clippedBy('a')}>${shape(clippedBy('b'))}</g>` +
+      '<use href="#p"/>', [[8, 9, 9], [8, 9, 9]]],
+    // Fabric can't clip the <svg> itself, and ignores a style for it.
+    [`<style>svg { clip-path: url(#a) }</style>${a}${shape()}${shape(clippedBy('a'))}`, [[], [9]]],
+    // Fabric ignores the first rule in an @media block, and reads one that is not closed.
+    [`<style>@media print { .c { clip-path: url(#a) } }</style>${a}${shape('class="c"')}`, [[]]],
+    [`<style>.d { fill: red } .c { clip-path: url(#a)</style>${a}${shape('class="c"')}`, [[9]]],
+    // Nothing to clip with
+    [`<clipPath id="a"/>${shape(clippedBy('a'))}${shape(clippedBy('none'))}`, [[], []]]
+  ]
+  for (const [body, expected] of cases) {
+    assert.deepEqual((await loadClipped(body)).map(clipWidths), expected, body)
+  }
+  const [red] = await loadClipped(a + shape('style="fill: red; clip-path: url(#a); stroke: blue"'))
+  assert.deepEqual([red.fill, red.stroke], ['red', 'blue'])
+})
+
+test('the same clip path in two nested groups applies where each group is', async () => {
+  const [object] = await loadClipped(
+    clipPath('a', 9) +
+      `<g ${clippedBy('a')}><g transform="translate(4 3)" ${clippedBy('a')}>${shape()}</g></g>`
+  )
+  near(clipCenters(object, object.calcTransformMatrix()), [8.5, 7.5, 4.5, 4.5], 'clip paths')
+})
+
+test('a clip path on the shape in a clip path follows the transforms of that shape', async () => {
+  const [object] = await loadClipped(
+    clipPath('a', 9, 'transform="translate(1 2)"', `transform="scale(2)" ${clippedBy('b')}`) +
+      clipPath('b', 8, 'transform="translate(3 0)"', `transform="translate(0 5)" ${clippedBy('c')}`) +
+      clipPath('c', 7) + shape(clippedBy('a'))
+  )
+  // a: 1 + 2 * 4.5; b: 1 + 2 * (3 + 4); c: 1 + 2 * (3 + 3.5)
+  near(clipCenters(object, object.calcTransformMatrix()), [10, 11, 15, 21, 14, 21], 'clip paths')
+
+  // The same transforms, in styles
+  const [styled] = await loadClipped(
+    '<style>#a { transform: translate(1 2) } .scaled { fill: red; transform: scale(2) }</style>' +
+      clipPath('a', 9, '', `class="scaled" ${clippedBy('b')}`) +
+      clipPath('b', 8, 'style="transform: translate(3 0)"', `style="transform: translate(0 5)" ${clippedBy('c')}`) +
+      clipPath('c', 7) + shape(clippedBy('a'))
+  )
+  near(clipCenters(styled, styled.calcTransformMatrix()), [10, 11, 15, 21, 14, 21], 'in styles')
+})
+
+test('a long chain of clip paths does not take longer than its length', async () => {
+  const length = 90
+  let body = shape(clippedBy('c0'))
+  for (let i = 0; i < length; i++) {
+    const next = i < length - 1 ? clippedBy(`c${i + 1}`) : ''
+    body += clipPath(`c${i}`, 9, next, `transform="translate(1 0)" ${next}`)
+  }
+  const start = process.cpuUsage()
+  const [object] = await loadClipped(body)
+  assert.equal(clipWidths(object).length, length)
+  // Seconds, when it also follows the clip paths that Fabric doesn't use
+  assert.ok(process.cpuUsage(start).user < 2e6, 'too slow')
+})
+
+test('styles for an id still apply to a clip path, and to an id that is used twice', async () => {
+  const text = await loadClipped(
+    '<style>#a { font-size: 30px }</style><clipPath id="a"><text>Hello</text></clipPath>' +
+      shape(clippedBy('a'))
+  )
+  assert.deepEqual(text.map(clipWidths), [[75]])
+  const twice = await loadClipped(
+    `<style>g #k { fill: red }</style><g>${shape('id="k"')}${shape('id="k"')}</g><use href="#k"/>`
+  )
+  assert.deepEqual(twice.slice(0, 2).map(({ fill }) => fill), ['red', 'red'])
 })

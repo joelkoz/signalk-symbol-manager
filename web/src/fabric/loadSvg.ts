@@ -2,6 +2,7 @@
 // from source goes through loadSvgObjects, so that text ends up where the SVG draws it.
 
 import * as fabric from 'fabric'
+import { prepareClipPaths } from './clipPaths'
 
 // Fabric writes the position of a text on a <tspan> per line, but reads it from the
 // <text> only. Without a correction, a text it wrote comes back with its left baseline
@@ -19,7 +20,9 @@ const SvgText = {
 fabric.classRegistry.setSVGClass(SvgText, 'text')
 
 export async function loadSvgObjects(svg: string) {
-  const { objects, options } = await fabric.loadSVGFromString(svg)
+  const doc = new (fabric.getFabricWindow().DOMParser)().parseFromString(svg.trim(), 'text/xml')
+  prepareClipPaths(doc)
+  const { objects, options } = await fabric.parseSVGDocument(doc)
   return { objects: objects.filter(Boolean) as fabric.FabricObject[], options }
 }
 
