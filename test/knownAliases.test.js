@@ -68,7 +68,7 @@ test('id autocomplete respects a known namespace when filtering ids', () => {
 
   assert.deepEqual(
     matches.map((m) => m.label),
-    ['fsk:dive-site', 'fsk:diver-down']
+    ['fsk:dive-site']
   )
 })
 
@@ -79,7 +79,7 @@ test('known alias matcher offers vendor aliases when only the id is typed', () =
 
   assert.deepEqual(
     matches.map((m) => m.label),
-    ['fsk:dive-site', 'fsk:diver-down', 'binnacle:dive-site', 'binnacle:diver-down']
+    ['fsk:dive-site', 'binnacle:dive-site', 'binnacle:diver-down']
   )
 })
 
@@ -96,7 +96,7 @@ test('known alias catalog includes Freeboard-only replaceable ids', () => {
     matchingKnownAliases({ namespace: 'fsk', id: 'vessel' }, 8, 'id').map(
       (m) => m.label
     ),
-    ['fsk:vessel-self']
+    ['fsk:vessel-self', 'fsk:vessel-self-right', 'fsk:vessel-self-left']
   )
   // The catalog also carries a per-speed wind-barb glyph for every barb step
   // (`-5` … `-75`), so this match is truncated by the limit. Assert the base

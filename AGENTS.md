@@ -86,7 +86,7 @@ Resource Provider methods because Signal K requires them, but only
 `listResources` and `getResource` should return symbol data. `setResource` and
 `deleteResource` must reject without mutating data. Symbol creation, upload,
 editing, and deletion must go through the Symbol Manager plugin API and web UI.
-All managed symbols use `namespace: user` by default. `$source` remains Signal K
+All managed symbols use `namespace: custom` by default. `$source` remains Signal K
 resource response metadata for the provider plugin and is not the symbol
 namespace.
 
@@ -123,7 +123,7 @@ Preserve the namespace-qualified symbol reference contract:
 The plugin's default symbol namespace is:
 
 ```text
-user
+custom
 ```
 
 `namespace` is symbol metadata used by consumers for symbol lookup and collision
