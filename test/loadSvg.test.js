@@ -467,4 +467,39 @@ test('a clip path on the shape in a clip path follows the transforms of that sha
   )
   // a: 1 + 2 * 4.5; b: 1 + 2 * (3 + 4); c: 1 + 2 * (3 + 3.5)
   near(clipCenters(object, object.calcTransformMatrix()), [10, 11, 15, 21, 14, 21], 'clip paths')
+
+  // The same transforms, in styles
+  const [styled] = await loadClipped(
+    '<style>#a { transform: translate(1 2) } .scaled { fill: red; transform: scale(2) }</style>' +
+      clipPath('a', 9, '', `class="scaled" ${clippedBy('b')}`) +
+      clipPath('b', 8, 'style="transform: translate(3 0)"', `style="transform: translate(0 5)" ${clippedBy('c')}`) +
+      clipPath('c', 7) + shape(clippedBy('a'))
+  )
+  near(clipCenters(styled, styled.calcTransformMatrix()), [10, 11, 15, 21, 14, 21], 'in styles')
+})
+
+test('a long chain of clip paths does not take longer than its length', async () => {
+  const length = 90
+  let body = shape(clippedBy('c0'))
+  for (let i = 0; i < length; i++) {
+    const next = i < length - 1 ? clippedBy(`c${i + 1}`) : ''
+    body += clipPath(`c${i}`, 9, next, `transform="translate(1 0)" ${next}`)
+  }
+  const start = process.cpuUsage()
+  const [object] = await loadClipped(body)
+  assert.equal(clipWidths(object).length, length)
+  // Seconds, when it also follows the clip paths that Fabric doesn't use
+  assert.ok(process.cpuUsage(start).user < 2e6, 'too slow')
+})
+
+test('styles for an id still apply to a clip path, and to an id that is used twice', async () => {
+  const text = await loadClipped(
+    '<style>#a { font-size: 30px }</style><clipPath id="a"><text>Hello</text></clipPath>' +
+      shape(clippedBy('a'))
+  )
+  assert.deepEqual(text.map(clipWidths), [[75]])
+  const twice = await loadClipped(
+    `<style>g #k { fill: red }</style><g>${shape('id="k"')}${shape('id="k"')}</g><use href="#k"/>`
+  )
+  assert.deepEqual(twice.slice(0, 2).map(({ fill }) => fill), ['red', 'red'])
 })

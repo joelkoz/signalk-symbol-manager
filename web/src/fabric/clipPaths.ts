@@ -53,34 +53,37 @@ function setNewId(doc: Document, el: Element): string {
   return `url(#clip-path-${lastId})`
 }
 
-// Moves every clip-path in a style to the attribute, so that there is one place to look.
+// Moves every clip-path and transform in a style to the attribute, so that there is one
+// place to look.
 function inlineStyles(doc: Document) {
-  const property = /(^|[;{])\s*clip-path\s*:([^;}]*)/gi
+  const property = /(^|[;{])\s*(clip-path|transform)\s*:([^;}]*)/gi
   const inline = (el: Element, declarations: string) => {
-    for (const [, , value] of declarations.matchAll(property)) {
-      if (value.trim()) el.setAttribute('clip-path', value.trim())
+    for (const [, , name, value] of declarations.matchAll(property)) {
+      if (value.trim()) el.setAttribute(name.toLowerCase(), value.trim())
     }
   }
   const elements = elementsOf(doc)
   for (const style of elementsOf(doc, 'style')) {
     // A space, or the text around a comment could become a new comment or property.
     const css = (style.textContent || '').replace(/\/\*[\s\S]*?\*\//g, ' ')
-    if (!/clip-path/i.test(css)) continue
-    for (const rule of css.split('}')) {
+    const rules = css.split('}').map((rule) => {
       const [selector, declarations = '', nested] = rule.split('{')
       // Like Fabric, leave out the first rule in an @media block.
-      if (nested !== undefined && selector.trim().startsWith('@')) continue
-      if (!/clip-path/i.test(declarations)) continue
-      for (const el of elements) {
-        // Fabric can't clip the <svg> itself, and does not see styles for it.
-        if (el !== doc.documentElement && matches(el, selector)) inline(el, declarations)
+      if (nested !== undefined && selector.trim().startsWith('@')) return rule
+      if (/clip-path|transform/i.test(declarations)) {
+        for (const el of elements) {
+          // Fabric can't clip the <svg> itself, and does not see styles for it.
+          if (el !== doc.documentElement && matches(el, selector)) inline(el, declarations)
+        }
       }
-    }
-    style.textContent = css.replace(property, '$1')
+      // For the elements that lose their id, see dropId.
+      return selector.includes('#') ? `${selector.replace(/#/g, '.id-')},${rule}` : rule
+    })
+    style.textContent = rules.join('}').replace(property, '$1')
   }
   for (const el of elements) {
     const style = el.getAttribute('style')
-    if (!style || !/clip-path/i.test(style)) continue
+    if (!style || !/clip-path|transform/i.test(style)) continue
     inline(el, style)
     el.setAttribute('style', style.replace(property, '$1'))
   }
@@ -94,6 +97,13 @@ function matches(el: Element, selector: string): boolean {
   }
 }
 
+// The styles for the id still apply, by a class.
+function dropId(el: Element) {
+  const id = el.getAttribute('id')
+  if (id) el.setAttribute('class', `${el.getAttribute('class') || ''} id-${id}`.trim())
+  el.removeAttribute('id')
+}
+
 // Gives every clip path a new id, and removes references to clip paths that don't exist.
 // While Fabric fills in each <use>, elements and their ids are copied and removed. An id
 // that is there twice could then come to mean something else than it does now.
@@ -104,7 +114,7 @@ function makeIdsUnique(doc: Document) {
   )
   const references = new Map<Element, string>()
   clipPaths.delete('')
-  elementsOf(doc, 'clipPath').forEach((el) => el.removeAttribute('id'))
+  elementsOf(doc, 'clipPath').forEach(dropId)
   for (const el of clipPaths.values()) references.set(el, setNewId(doc, el))
   for (const el of clippedElements(doc)) {
     const clipPath = clipPaths.get(clipPathId(el))
@@ -120,7 +130,7 @@ function makeIdsUnique(doc: Document) {
     const id = el.getAttribute('id')
     if (!id) continue
     // A gradient is looked up among gradients, so it can share its id.
-    if (seen.has(id) && !el.localName.endsWith('Gradient')) el.removeAttribute('id')
+    if (seen.has(id) && !el.localName.endsWith('Gradient')) dropId(el)
     seen.add(id)
   }
   // Fabric stops filling in at the first one without a target.
@@ -189,12 +199,14 @@ function markNestedClipPaths(doc: Document) {
   // This also visits the ones that are added on the way.
   for (const clipPath of clipPaths) {
     const next = clipPathOf(doc, clipPath)
-    if (next) clipPaths.add(next)
-
     const shapes = clipPath.querySelectorAll(`${SHAPES}, use`)
-    if (shapes.length !== 1) continue // Fabric ignores their clip paths
-    const clipped = shapes[0].closest('[clip-path]')
-    if (!clipped || clipped === clipPath || !clipPath.contains(clipped)) continue
+    // With more shapes, Fabric ignores their clip paths.
+    const clipped = shapes.length === 1 ? shapes[0].closest('[clip-path]') : null
+    if (!clipped || clipped === clipPath || !clipPath.contains(clipped)) {
+      if (next) clipPaths.add(next)
+      continue
+    }
+    // Fabric uses the clip path of the shape now, and not the one of the <clipPath>.
 
     let transform = ''
     for (let el = clipped; clipPath.contains(el); el = el.parentElement!) {
