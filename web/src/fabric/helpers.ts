@@ -1,11 +1,17 @@
-// Fabric.js v6 helpers for the symbol editor: shape factory, the editor-only
-// anchor-point marker, a serializable snapshot of a selected object, and
-// z-order hit testing for click-cycling.
+// Fabric.js v7 helpers for the symbol editor: shape factory, the editor-only
+// anchor-point marker, the canvas with its target picking, a serializable
+// snapshot of a selected object, and z-order hit testing for click-cycling.
 
 import * as fabric from 'fabric'
 import { ShapeSnapshot } from '../components/ShapeProperties'
 
 export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'text'
+
+// Fabric 7 measures an object's left/top from its center unless told otherwise. The
+// editor keeps the top-left corner (as Fabric 6 did) for everything it doesn't
+// center itself, so the X/Y fields of a loaded shape, polygon or line are its
+// corner, and changing its size or outline width leaves that corner in place.
+Object.assign(fabric.BaseFabricObject.ownDefaults, { originX: 'left', originY: 'top' })
 
 const round = (n: number) => Math.round(n * 100) / 100
 
@@ -52,6 +58,51 @@ export function createAnchorMarker(scale: number): fabric.FabricObject {
 
 export function isAnchor(obj: fabric.FabricObject | null | undefined): boolean {
   return !!obj && (obj as unknown as { isAnchor?: boolean }).isAnchor === true
+}
+
+export const EDITOR_CANVAS_OPTIONS: Partial<fabric.CanvasOptions> = {
+  // Needed so click-cycling doesn't reorder z.
+  preserveObjectStacking: true,
+  // Only the main button edits; a right-click keeps the browser's own menu.
+  // (Fabric 7 turned all three of these on.)
+  fireRightClick: false,
+  fireMiddleClick: false,
+  stopContextMenu: false
+}
+
+// The editing canvas.
+export class EditorCanvas extends fabric.Canvas {
+  constructor(el: HTMLCanvasElement, options: Partial<fabric.CanvasOptions>) {
+    super(el, { ...EDITOR_CANVAS_OPTIONS, ...options })
+  }
+
+  // Make the selected object "sticky" for dragging. With preserveObjectStacking,
+  // Fabric's own findTarget returns the TOP-most object under the pointer on
+  // mouse-down, which steals the drag from a shape you cycled to underneath. Here,
+  // if a single object is selected and you press inside its bounding box, keep it as
+  // the target so it can be dragged. Selection changes still happen via the
+  // click-cycle on mouse-up (a click without a drag). Controls (resize/rotate
+  // handles) and the anchor fall through to the default behaviour.
+  findTarget(e: fabric.TPointerEvent): ReturnType<fabric.Canvas['findTarget']> {
+    // Fabric settles the target once per event and expects the same answer until
+    // the event is done, even if the selection changes meanwhile.
+    if (this._targetInfo) return this._targetInfo
+    // Pan mode (Shift held): don't pick any object so Fabric won't try to drag it.
+    if ((e as MouseEvent).shiftKey) return { subTargets: [], currentSubTargets: [] }
+    const found = super.findTarget(e)
+    const active = this.getActiveObject()
+    if (
+      active &&
+      !isAnchor(active) &&
+      !this.skipTargetFind && // set while a polygon is being drawn
+      this.getActiveObjects().length === 1 &&
+      !active.findControl(this.getViewportPoint(e), false) &&
+      active.containsPoint(this.getScenePoint(e))
+    ) {
+      return { ...found, target: active }
+    }
+    return found
+  }
 }
 
 export function makeShape(

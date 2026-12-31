@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The visual editor now uses Fabric.js 7.4, which fixes two vulnerabilities in the
+  SVG it writes (GHSA-hfvx-25r5-qc3w, high, and GHSA-w22m-hvvm-xmwx, moderate). In
+  earlier versions a specially made SVG could put a script into the editor's
+  output. In our tests it never ran, and saving removed it or was refused. Symbols
+  already in the library do not need to be saved again.
+
+### Changed
+- Typing on the canvas to edit a text label now keeps the label's left edge in
+  place. It used to grow in both directions from the center, as it still does when
+  you use the **Text** field.
+- Gradient colors in a saved symbol are now written as `rgba(...)`, instead of a
+  color and a separate opacity. Browsers draw them the same way.
+
 ## [1.4.1]
 
 ### Security

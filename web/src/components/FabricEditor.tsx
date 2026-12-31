@@ -12,6 +12,7 @@ import { MetadataFields, buildPayload } from './MetadataFields'
 import { ShapeProperties, ShapeSnapshot } from './ShapeProperties'
 import { Preview } from './Preview'
 import {
+  EditorCanvas,
   ShapeKind,
   createAnchorMarker,
   isAnchor,
@@ -431,47 +432,15 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     let disposed = false
     const el = canvasElRef.current
     if (!el) return
-    const fc = new fabric.Canvas(el, {
+    const fc = new EditorCanvas(el, {
       width: VIEW_W,
       height: VIEW_H,
-      preserveObjectStacking: true,
       selection: true
     })
     fcRef.current = fc
     if (import.meta.env.DEV) {
       ;(window as unknown as { __fc?: unknown }).__fc = fc
     }
-
-    // Make the selected object "sticky" for dragging. With preserveObjectStacking
-    // (needed so click-cycling doesn't reorder z), Fabric's default findTarget
-    // returns the TOP-most object under the pointer on mouse-down, which steals
-    // the drag from a shape you cycled to underneath. Here, if a single object is
-    // selected and you press inside its bounding box, keep it as the target so it
-    // can be dragged. Selection changes still happen via the click-cycle on
-    // mouse-up (a click without a drag). Controls (resize/rotate handles) and the
-    // anchor fall through to the default behaviour.
-    const baseFindTarget = fc.findTarget.bind(fc)
-    type FT = typeof baseFindTarget
-    const stickyFindTarget: FT = (e) => {
-      // Pan mode (Shift held): don't pick any object so Fabric won't try to drag it.
-      if ((e as MouseEvent).shiftKey) return undefined as ReturnType<FT>
-      const active = fc.getActiveObject()
-      if (
-        active &&
-        !isAnchor(active) &&
-        !drawRef.current &&
-        fc.getActiveObjects().length === 1 &&
-        !active.findControl(
-          fc.getViewportPoint(e as Parameters<typeof fc.getViewportPoint>[0]),
-          false
-        )
-      ) {
-        const sp = fc.getScenePoint(e as Parameters<typeof fc.getScenePoint>[0])
-        if (active.containsPoint(sp)) return active
-      }
-      return baseFindTarget(e)
-    }
-    ;(fc as unknown as { findTarget: FT }).findTarget = stickyFindTarget
 
     const size = svgSize(draft.svg)
     const W = draft.width ?? (size.viewBox ? size.viewBox[2] : 100)
@@ -616,6 +585,11 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
       // Record handle-driven transforms (drag/scale/rotate). The anchor's
       // position is part of each snapshot, so dragging it is recorded here too.
       recordHistory()
+    })
+    // Typing on the canvas resizes a label and moves its center; keep the fields in
+    // step, or the next X edit would start from the old position.
+    fc.on('text:changed', ({ target }) => {
+      if (target === fc.getActiveObject()) setSelected(snapshot(target))
     })
     fc.on('mouse:down', onDown)
     fc.on('mouse:move', onMove)

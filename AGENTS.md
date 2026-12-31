@@ -27,7 +27,8 @@ public/     The Signal K WebApp bundle that the server serves at
 templates/  Starter-template catalog (templates.json + svg/*.svg).
             Loaded by the backend at request time; no rebuild required.
 test/       Node test runner suites for the backend (sanitizer, key
-            validation, service round-trips, store).
+            validation, service round-trips, store) and for the web code
+            that runs without a browser (upload sizes, Fabric helpers).
 ```
 
 ## Build / test / run
