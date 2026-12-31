@@ -514,6 +514,13 @@ fragments / `data:image` / relative URLs, external `url(...)` references,
 internal entity definitions (`<!ENTITY>`) are rejected outright as an
 XXE / billion-laughs guard; and input over the configured byte limit is rejected.
 
+A reference from an element to something that contains it, such as a clip path that
+clips itself, is not unsafe and stays in the stored file. Fabric doesn't check for
+it, though: with a clip path it loops until the memory is full, also when a shape and
+the group around it have the same clip path, which is valid. The editor therefore
+prepares every SVG it loads (`web/src/fabric/clipPaths.ts`), including symbols that
+are already stored.
+
 The plugin should serve SVG with:
 
 ```text
