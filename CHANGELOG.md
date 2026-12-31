@@ -21,6 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gradient colors in a saved symbol are now written as `rgba(...)`, instead of a
   color and a separate opacity. Browsers draw them the same way.
 
+### Fixed
+- A text label no longer moves when you open a symbol in the editor and save it. It
+  used to move right by half its width, and up a little, on every save, even if you
+  changed nothing. This also applies to a file you import and to edited SVG source.
+  **Labels that earlier saves have already moved stay where they are now; you have to
+  put them back by hand.**
+- A label with several lines keeps its lines when it is opened again. They used to be
+  joined into one. Spaces at the start or end of a label, and double spaces, are kept
+  too.
+- Underlines no longer get thicker with every save.
+
 ## [1.4.1]
 
 ### Security

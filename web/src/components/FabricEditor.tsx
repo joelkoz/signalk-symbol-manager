@@ -20,6 +20,7 @@ import {
   objectsAtPoint,
   snapshot
 } from '../fabric/helpers'
+import { loadSvgObjects } from '../fabric/loadSvg'
 
 const VIEW_W = 460
 const VIEW_H = 380
@@ -598,10 +599,9 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     fc.on('mouse:up', onUp)
     ;(async () => {
       try {
-        const parsed = await fabric.loadSVGFromString(draft.svg)
+        const { objects } = await loadSvgObjects(draft.svg)
         if (disposed) return
-        const objs = parsed.objects.filter(Boolean) as fabric.FabricObject[]
-        for (const o of objs) {
+        for (const o of objects) {
           o.set({ selectable: true })
           fc.add(o)
         }
@@ -817,13 +817,12 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     try {
       const text = await file.text()
       const clean = await api.sanitize(text)
-      const parsed = await fabric.loadSVGFromString(clean.svg)
-      const objs = parsed.objects.filter(Boolean) as fabric.FabricObject[]
-      if (objs.length === 0) {
+      const { objects, options } = await loadSvgObjects(clean.svg)
+      if (objects.length === 0) {
         setError('Imported SVG had no drawable shapes.')
         return
       }
-      const group = fabric.util.groupSVGElements(objs, parsed.options)
+      const group = fabric.util.groupSVGElements(objects, options)
       const { W, H } = dims.current
       // For a POI, fit the import into the note's body box (per the spec).
       // Otherwise scale to about half the symbol and centre it.
@@ -903,9 +902,8 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
       for (const o of fc.getObjects().slice()) {
         if (!isAnchor(o)) fc.remove(o)
       }
-      const parsed = await fabric.loadSVGFromString(clean.svg)
-      const objs = parsed.objects.filter(Boolean) as fabric.FabricObject[]
-      for (const o of objs) {
+      const { objects } = await loadSvgObjects(clean.svg)
+      for (const o of objects) {
         o.set({ selectable: true })
         fc.add(o)
       }

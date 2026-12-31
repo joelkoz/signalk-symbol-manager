@@ -28,7 +28,8 @@ templates/  Starter-template catalog (templates.json + svg/*.svg).
             Loaded by the backend at request time; no rebuild required.
 test/       Node test runner suites for the backend (sanitizer, key
             validation, service round-trips, store) and for the web code
-            that runs without a browser (upload sizes, Fabric helpers).
+            that runs without a browser (upload sizes, Fabric helpers, and
+            loading an SVG into the editor, with jsdom).
 ```
 
 ## Build / test / run

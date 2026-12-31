@@ -43,6 +43,10 @@ Editor gotchas:
   in Fabric 8.
 - `EditorCanvas.findTarget` must return Fabric's cached `_targetInfo` while an
   event is in progress, and an object with `target` / `subTargets`, not a shape.
+- Load SVG only through `loadSvgObjects` (`fabric/loadSvg.ts`), never
+  `fabric.loadSVGFromString` directly. Fabric writes a text's position on `<tspan>`s but
+  reads it from `<text>`, so without the correction there every open + save moves the
+  text by half its width, and joins its lines.
 - W/H edits scale by desired/current *scaled* size (stroke-inclusive), not
   `W/width`, so they're exact.
 
