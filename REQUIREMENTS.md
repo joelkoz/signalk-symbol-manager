@@ -137,7 +137,7 @@ namespace-qualified resource id:
 For this plugin, the default symbol namespace is:
 
 ```text
-user
+custom
 ```
 
 `namespace` is symbol metadata used by consumers for symbol lookup and collision
@@ -149,12 +149,12 @@ Namespace rules:
 - `namespace` must match `[A-Za-z0-9_-]+`.
 
 The plugin may allow the user to choose a different namespace, but the default
-for user-managed Symbol Manager symbols must be `user`.
+for user-managed Symbol Manager symbols must be `custom`.
 
 Example resource key:
 
 ```text
-user:dive-site
+custom:dive-site
 ```
 
 The resource key is also the consumer symbol reference.
@@ -163,7 +163,7 @@ The resource key is also the consumer symbol reference.
 this plugin that means ids such as:
 
 ```text
-user:dive-site
+custom:dive-site
 ```
 
 The plugin must also handle an unqualified local id request as a convenience
@@ -192,7 +192,7 @@ Each symbol resource returned by the provider must include:
 ```json
 {
   "id": "dive-site",
-  "namespace": "user",
+  "namespace": "custom",
   "$source": "signalk-symbol-manager",
   "timestamp": "2026-06-05T12:30:00.000Z",
   "name": "Dive Site",
@@ -463,7 +463,10 @@ is reached, the "top" shape is selected again.
 
 #### Other useful editing capabilities:
 
-- view/edit raw SVG source
+- view/edit raw SVG source. The width and height of applied source become the
+  symbol's size. The anchor and the POI/Circle body box keep their place relative to
+  the image. Undo restores the size too. Source that can't be loaded, or has no
+  drawable shapes, leaves the drawing unchanged.
 - zoom editor area
 - resize/scale the entire symbol
 - save back to the symbol library

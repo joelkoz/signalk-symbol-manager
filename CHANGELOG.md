@@ -31,6 +31,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   joined into one. Spaces at the start or end of a label, and double spaces, are kept
   too.
 - Underlines no longer get thicker with every save.
+- **View / edit SVG source** now uses the size in the source you apply. The editor
+  used to keep the old size, so a drawing that was made bigger was cut off. The
+  anchor keeps its place relative to the image: in the center it stays in the center,
+  and on an edge it stays on that edge. Undo brings the old size back.
+- **Fit into body** works after you apply edited SVG source to a POI symbol. It used
+  to make the shape far too small, even if you had changed nothing in the source.
+- SVG source that can't be loaded, or has no shapes, no longer empties the canvas.
+- Alias suggestions now match the icons Freeboard-SK can replace: `fsk:ais_fishing`,
+  `fsk:default` (notes that have no icon), `fsk:vessel-self-right` and
+  `fsk:vessel-self-left` are added. `fsk:diver-down`, which isn't a Freeboard-SK
+  icon, is removed.
 
 ## [1.4.1]
 

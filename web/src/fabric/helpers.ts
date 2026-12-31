@@ -18,8 +18,8 @@ const round = (n: number) => Math.round(n * 100) / 100
 // A draggable, editor-only marker representing the symbol's anchor point. It is
 // excluded from SVG export and can only be moved (no scale/rotate). Its center
 // (left/top with center origin) is the anchor position in source pixels.
-export function createAnchorMarker(scale: number): fabric.FabricObject {
-  const r = 6 * scale
+export function createAnchorMarker(): fabric.FabricObject {
+  const r = 6
   const ring = new fabric.Circle({
     left: 0,
     top: 0,
@@ -28,15 +28,15 @@ export function createAnchorMarker(scale: number): fabric.FabricObject {
     radius: r,
     fill: 'rgba(31,111,235,0.18)',
     stroke: '#1f6feb',
-    strokeWidth: 1.5 * scale
+    strokeWidth: 1.5
   })
   const hLine = new fabric.Line([-r * 1.4, 0, r * 1.4, 0], {
     stroke: '#1f6feb',
-    strokeWidth: 1 * scale
+    strokeWidth: 1
   })
   const vLine = new fabric.Line([0, -r * 1.4, 0, r * 1.4], {
     stroke: '#1f6feb',
-    strokeWidth: 1 * scale
+    strokeWidth: 1
   })
   const marker = new fabric.Group([ring, hLine, vLine], {
     originX: 'center',
