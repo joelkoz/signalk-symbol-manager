@@ -37,6 +37,12 @@ Editor gotchas:
   dev double-invoke mounts/disposes the Fabric canvas twice and corrupts it
   (edits silently dropped on export). Production React never double-invokes, so
   this was dev-only, but StrictMode is removed so dev==prod.
+- Fabric 7 made center the default object origin. `fabric/helpers.ts` sets it back
+  to left/top, so X/Y of a loaded shape is its corner; shapes the toolbar adds are
+  centered explicitly. `originX`/`originY` are deprecated and planned for removal
+  in Fabric 8.
+- `EditorCanvas.findTarget` must return Fabric's cached `_targetInfo` while an
+  event is in progress, and an object with `target` / `subTargets`, not a shape.
 - W/H edits scale by desired/current *scaled* size (stroke-inclusive), not
   `W/width`, so they're exact.
 
