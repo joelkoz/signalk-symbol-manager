@@ -264,7 +264,7 @@ before it lands on the canvas.
 The `width` and `height` in the source set the size of the symbol. When they change,
 the anchor keeps its place relative to the image: in the center it stays in the
 center, and on the bottom edge it stays there. If you only add room around the
-drawing, check that the anchor is still where you want it.
+drawing, or change its proportions, check that the anchor is still where you want it.
 
 ### Saving
 

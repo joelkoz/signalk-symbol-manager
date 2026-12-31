@@ -906,13 +906,13 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
   const onApplySource = async () => {
     const fc = fcRef.current
     if (!fc) return
-    if (drawRef.current) cleanupDraw()
     setBusy(true)
     setError(null)
     try {
       const clean = await api.sanitize(sourceText)
       const { W, H } = dims.current
       const size = await applySource(fc, clean.svg, { W, H })
+      if (drawRef.current) cleanupDraw()
       Object.assign(dims.current, size)
       setSelected(null)
       const anchor = anchorRef.current

@@ -53,6 +53,7 @@ test('applied source sets the size, and the anchor keeps its place in the image'
     ['width="96" height="96" viewBox="0 0 48 48"', 96, 96, [24, 24], [48, 48]],
     ['width="96" height="24"', 96, 24, [18, 48], [36, 24]],
     ['viewBox="0 0 24 12"', 24, 12, [24, 24], [12, 6]],
+    ['width="96" viewBox="0 0 48 48"', 96, 96, [24, 24], [48, 48]],
     ['width="10mm" height="5mm" viewBox="0 0 10 5"', 37.8, 18.9, [24, 24], [18.9, 9.45]],
     ['width="48" height="48" viewBox="-12 -12 72 72"', 48, 48, [7.123, 48], [7.123, 48]]
   ]) {
@@ -63,13 +64,15 @@ test('applied source sets the size, and the anchor keeps its place in the image'
 })
 
 test('applied source replaces the drawing, scaled to its size, under the anchor', async () => {
-  const { canvas, anchor } = editor(24, 24)
-  await applySource(canvas, svg('width="96" height="96" viewBox="0 0 48 48"'), size)
-  const [rect, last, ...others] = canvas.getObjects()
-  assert.equal(rect.type, 'rect')
-  assert.deepEqual([rect.getScaledWidth(), rect.getScaledHeight()], [20, 20])
-  assert.equal(last, anchor)
-  assert.deepEqual(others, [])
+  for (const attrs of ['width="96" height="96"', 'width="96"']) {
+    const { canvas, anchor } = editor(24, 24)
+    await applySource(canvas, svg(`${attrs} viewBox="0 0 48 48"`), size)
+    const [rect, last, ...others] = canvas.getObjects()
+    assert.equal(rect.type, 'rect')
+    assert.deepEqual([rect.getScaledWidth(), rect.getScaledHeight()], [20, 20], attrs)
+    assert.equal(last, anchor)
+    assert.deepEqual(others, [])
+  }
 })
 
 test('the anchor is right when it is part of a selection', async () => {
@@ -99,4 +102,12 @@ test('source that cannot be used leaves the drawing as it was', async (t) => {
   await assert.rejects(applySource(canvas, svg('width="96" height="96"'), size))
   unchanged()
   assert.equal(canvas.getObjects().filter(isAnchor).length, 1)
+})
+
+test('dragging a box around everything selects the shapes, not the anchor', () => {
+  const { canvas, circle, anchor } = editor(24, 24)
+  const box = { left: -50, top: -50, width: 200, height: 200 }
+  for (const o of canvas.getObjects()) o.setCoords()
+  assert.deepEqual(fabric.Canvas.prototype.collectObjects.call(canvas, box), [anchor, circle])
+  assert.deepEqual(canvas.collectObjects(box), [circle])
 })

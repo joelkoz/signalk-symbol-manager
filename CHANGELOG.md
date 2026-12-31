@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and on an edge it stays on that edge. Undo brings the old size back.
 - **Fit into body** works after you apply edited SVG source to a POI symbol. It used
   to make the shape far too small, even if you had changed nothing in the source.
+- Dragging a box around shapes no longer selects the anchor marker with them. Moving
+  such a selection moved the marker on the canvas but not the saved anchor, and Undo
+  could then put the anchor in the wrong place.
 - SVG source that can't be loaded, or has no shapes, no longer empties the canvas.
 - Alias suggestions now match the icons Freeboard-SK can replace: `fsk:ais_fishing`,
   `fsk:default` (notes that have no icon), `fsk:vessel-self-right` and

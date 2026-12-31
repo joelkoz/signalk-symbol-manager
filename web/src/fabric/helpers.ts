@@ -103,6 +103,14 @@ export class EditorCanvas extends fabric.Canvas {
     }
     return found
   }
+
+  // Dragging a box around shapes selects them without the anchor marker. In a
+  // selection its position would be relative to the selection, not to the image.
+  collectObjects(
+    ...args: Parameters<fabric.Canvas['collectObjects']>
+  ): fabric.InteractiveFabricObject[] {
+    return super.collectObjects(...args).filter((o) => !isAnchor(o as fabric.FabricObject))
+  }
 }
 
 export function makeShape(
