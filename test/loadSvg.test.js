@@ -156,6 +156,12 @@ test('the thickness of an underline does not grow', async () => {
     '<text x="4" y="20" font-size="12" style="text-decoration: underline; text-decoration-thickness: 3px">Hello</text>'
   )
   near([thick.textDecorationThickness], [250], 'a thickness in pixels')
+  // In text from other programs, the percentage is of the font size, whatever the scale.
+  const scaled = await loadOne(
+    '<text font-size="100" transform="scale(0.1)" style="text-decoration: underline; text-decoration-thickness: 10%">Hello</text>'
+  )
+  near([scaled.textDecorationThickness], [100], 'a percentage from another program')
+  await assertStable(scaled)
 })
 
 test('text from other programs that is placed by its <text> loads as Fabric loads it', async () => {
@@ -245,6 +251,25 @@ test('the lines of text from other programs are told apart from pieces of one li
   }
 })
 
+// The baseline of every line that the object is saved with.
+const baselines = (object) => {
+  const { y } = object.getCenterPoint()
+  return [...object.toSVG().matchAll(/<tspan [^>]*>/g)].map(([span]) => {
+    const number = (name) => Number(new RegExp(` ${name}="([^"]*)"`).exec(span)?.[1] ?? 0)
+    return y + number('y') + number('dy')
+  })
+}
+
+test('lines that are not evenly spaced stay where they are', async () => {
+  const spaced = (ys) => ys.map((y) => `<tspan x="5" y="${y}">Line</tspan>`).join('')
+  for (const ys of [[10, 20, 34], [10, 22, 40], [10, 17.3, 40, 48.21, 61], [10, 20, 2000, 2015]]) {
+    const object = await loadOne(`<text font-size="10">${spaced(ys)}</text>`)
+    assert.equal(object.text, ys.map(() => 'Line').join('\n'))
+    near(baselines(object), ys, 'as loaded')
+    near(baselines(await assertStable(object)), ys, 'after saving')
+  }
+})
+
 test('lines of nearly the same width keep their alignment', async () => {
   for (const textAlign of ['center', 'right']) {
     const reloaded = await assertStable(label('aaaa\naaa!', { textAlign, fontSize: 40 }))
@@ -264,6 +289,10 @@ test('nonsense in the numbers does not stop a symbol from opening', async () => 
   }
   // Fabric itself can't place this one, but the rest of the symbol still has to load.
   await loadOne('<text font-size="0"><tspan x="4" y="20">A</tspan><tspan x="4" y="40">B</tspan></text>')
+  const { objects } = await loadSvgObjects(
+    wrap('<rect width="9" height="9"/><text font-size="0"><tspan x="0" y="0">A</tspan><tspan x="0" y="0">B</tspan></text>')
+  )
+  assert.equal(objects[0].type, 'rect')
   // Would be millions of empty lines, which Fabric takes minutes over.
   const far = await loadOne(
     '<text font-size="10"><tspan x="4" y="0">A</tspan><tspan x="4" y="10">B</tspan>' +

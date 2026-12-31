@@ -84,20 +84,24 @@ function readLines(el: Element, fontSize: number): Line[] | undefined {
 // lines are just further apart, which looks the same.
 function readSpacing(lines: Line[], defaultPitch: number): { pitch: number; steps: number[] } {
   const gaps = lines.slice(1).map((line, i) => line.y - lines[i].y)
-  const isDefault = gaps.every((gap) => {
-    const rows = gap / defaultPitch
-    return Math.round(rows) >= 1 && Math.abs(rows - Math.round(rows)) < 0.01
-  })
-  const pitch = isDefault ? defaultPitch : Math.min(...gaps)
-  const steps = gaps.map((gap) => Math.round(gap / pitch))
-  // Fabric gets very slow with many rows. No label has this many empty ones.
-  const tooMany = steps.reduce((sum, n) => sum + n, 0) > lines.length + 100
-  return { pitch, steps: tooMany ? gaps.map(() => 1) : steps }
+  const height = lines[lines.length - 1].y - lines[0].y
+  for (const pitch of [defaultPitch, Math.min(...gaps)]) {
+    const steps = gaps.map((gap) => Math.round(gap / pitch))
+    const fits = gaps.every((gap, i) => steps[i] >= 1 && Math.abs(gap / pitch - steps[i]) < 0.01)
+    const rows = steps.reduce((sum, n) => sum + n, 0)
+    // Fabric gets very slow with many rows. No label has this many empty ones.
+    if (fits && rows <= lines.length + 100) {
+      return { pitch: pitch === defaultPitch ? pitch : height / rows, steps }
+    }
+  }
+  // Uneven: spread the lines evenly from the first to the last.
+  return { pitch: height / gaps.length, steps: gaps.map(() => 1) }
 }
 
 function restoreLines(el: Element, text: fabric.FabricText): void {
   const { fontSize } = text
   const defaultPitch = text.getHeightOfLine(0)
+  if (!(defaultPitch > 0)) return // a font size of 0; there is nothing to see
   const lines = readLines(el, fontSize)
   if (!lines) return
 
@@ -118,7 +122,7 @@ function restoreLines(el: Element, text: fabric.FabricText): void {
   const rows = lines.map((line, i) => {
     if (i) row += steps[i - 1]
     const width = text.getLineWidth(row)
-    return { left: line.x - anchor * width, width }
+    return { row, left: line.x - anchor * width, width }
   })
   const spread = (share: number) => {
     const at = rows.map(({ left, width }) => left + share * width)
@@ -133,6 +137,16 @@ function restoreLines(el: Element, text: fabric.FabricText): void {
   ).reduce((best, next) => (next[0] < best[0] ? next : best))
   text.set({ textAlign })
 
+  // Lines that are not evenly spaced keep their distance from where Fabric puts them.
+  // Fabric rounds what it writes to 4 decimals; with fewer here, that can't add up.
+  lines.forEach((line, i) => {
+    const deltaY = Math.round((line.y - lines[0].y - rows[i].row * pitch) * 1000) / 1000
+    if (!deltaY) return
+    text.styles[rows[i].row] = Object.fromEntries(
+      Array.from(text._textLines[rows[i].row], (_, char) => [char, { deltaY }])
+    )
+  })
+
   // Put the start of the first line's baseline where the SVG has it. Fabric centers a
   // text it writes on (0, 0); use exactly that, or its rounding would add up over saves.
   const place = (start: number, size: number) =>
@@ -144,14 +158,17 @@ function restoreLines(el: Element, text: fabric.FabricText): void {
   })
 }
 
-// Fabric keeps the thickness of an underline in thousandths of the font size. It writes
-// that as a percentage, multiplied by the vertical scale, but reads the percentage as
-// pixels and leaves the scale in.
+// Fabric keeps the thickness of an underline in thousandths of the font size, but reads
+// a percentage as pixels. In a text it wrote itself, the percentage is also multiplied by
+// the vertical scale; the two ways it asks to preserve spaces are how to tell.
 function restoreDecorationThickness(el: Element, text: fabric.FabricText): void {
   const percent = /^([\d.]+)%$/.exec(ownProperty(el, 'text-decoration-thickness') ?? '')
   if (!percent) return
+  const isFabrics =
+    el.getAttribute('xml:space') === 'preserve' && ownProperty(el, 'white-space') === 'pre'
   const { transformMatrix } = text as unknown as { transformMatrix?: fabric.TMat2D }
-  const scale = transformMatrix ? Math.abs(fabric.util.qrDecompose(transformMatrix).scaleY) : 1
+  const scale =
+    isFabrics && transformMatrix ? Math.abs(fabric.util.qrDecompose(transformMatrix).scaleY) : 1
   text.set({ textDecorationThickness: (Number(percent[1]) * 10) / (scale || 1) })
 }
 
