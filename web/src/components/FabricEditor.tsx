@@ -20,6 +20,7 @@ import {
   objectsAtPoint,
   snapshot
 } from '../fabric/helpers'
+import { applySource } from '../fabric/applySource'
 import { loadSvgObjects } from '../fabric/loadSvg'
 
 const VIEW_W = 460
@@ -64,6 +65,7 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
   const anchorRef = useRef<fabric.FabricObject | null>(null)
   const idMap = useRef(new WeakMap<object, number>())
   const idSeq = useRef(0)
+  // The drawing's size in pixels, and the size of the viewBox that draft.bodyBox is in.
   const dims = useRef({ W: 100, H: 100, vbW: 100, vbH: 100 })
   const cycle = useRef({ key: '', idx: 0 })
   const down = useRef<{ x: number; y: number } | null>(null)
@@ -118,6 +120,9 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     vpt[4] = (VIEW_W - dims.current.W * z) / 2
     vpt[5] = (VIEW_H - dims.current.H * z) / 2
     fc.setViewportTransform(vpt)
+    // Keep the anchor marker in proportion to the drawing.
+    anchorRef.current?.scale(Math.max(0.4, Math.max(dims.current.W, dims.current.H) / 60))
+    anchorRef.current?.setCoords()
     fc.requestRenderAll()
     syncScrollRef.current()
   }
@@ -211,10 +216,12 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     const fc = fcRef.current
     if (!fc) return
     // The anchor is excluded from canvas toJSON, so capture its position too,
-    // making anchor moves undoable.
+    // making anchor moves undoable. The size is not part of the canvas either.
     const m = anchorRef.current
     const entry = JSON.stringify({
       c: fc.toJSON(),
+      W: dims.current.W,
+      H: dims.current.H,
       ax: m ? m.left ?? 0 : 0,
       ay: m ? m.top ?? 0 : 0
     })
@@ -241,11 +248,18 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
   const restoreFromJson = async (entryStr: string) => {
     const fc = fcRef.current
     if (!fc) return
-    const entry = JSON.parse(entryStr) as { c: object; ax: number; ay: number }
+    const entry = JSON.parse(entryStr) as {
+      c: object
+      W: number
+      H: number
+      ax: number
+      ay: number
+    }
     restoringRef.current = true
     const anchor = anchorRef.current
     try {
       await fc.loadFromJSON(entry.c)
+      Object.assign(dims.current, { W: entry.W, H: entry.H })
       // loadFromJSON clears the canvas (anchor too); re-add the preserved anchor
       // at its recorded position.
       if (anchor) {
@@ -605,8 +619,7 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
           o.set({ selectable: true })
           fc.add(o)
         }
-        const aScale = Math.max(0.4, Math.max(W, H) / 60)
-        const marker = createAnchorMarker(aScale)
+        const marker = createAnchorMarker()
         const ax = metaRef.current.anchorX !== '' ? Number(metaRef.current.anchorX) : W / 2
         const ay = metaRef.current.anchorY !== '' ? Number(metaRef.current.anchorY) : H / 2
         marker.set({ left: ax, top: ay })
@@ -890,26 +903,22 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     setShowSource(true)
   }
 
-  const applySource = async () => {
+  const onApplySource = async () => {
     const fc = fcRef.current
     if (!fc) return
     setBusy(true)
     setError(null)
     try {
       const clean = await api.sanitize(sourceText)
-      // Replace canvas content with the edited source.
+      const { W, H } = dims.current
+      const size = await applySource(fc, clean.svg, { W, H })
+      if (drawRef.current) cleanupDraw()
+      Object.assign(dims.current, size)
+      setSelected(null)
       const anchor = anchorRef.current
-      for (const o of fc.getObjects().slice()) {
-        if (!isAnchor(o)) fc.remove(o)
+      if (anchor && (size.W !== W || size.H !== H)) {
+        updateMeta({ anchorX: String(anchor.left), anchorY: String(anchor.top) })
       }
-      const { objects } = await loadSvgObjects(clean.svg)
-      for (const o of objects) {
-        o.set({ selectable: true })
-        fc.add(o)
-      }
-      if (anchor) fc.bringObjectToFront(anchor)
-      const sz = svgSize(clean.svg)
-      if (sz.viewBox) dims.current.vbW = sz.viewBox[2]
       fc.requestRenderAll()
       applyView(zoom)
       refreshPreview()
@@ -1089,7 +1098,7 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
                   spellCheck={false}
                   rows={10}
                 />
-                <button onClick={applySource} disabled={busy}>
+                <button onClick={onApplySource} disabled={busy}>
                   Sanitize &amp; apply to canvas
                 </button>
               </div>

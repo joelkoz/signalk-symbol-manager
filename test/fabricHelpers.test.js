@@ -62,7 +62,7 @@ test('a shape from the toolbar is centered where it is placed', () => {
 })
 
 test('the center of the anchor marker is the anchor point', () => {
-  const marker = createAnchorMarker(1)
+  const marker = createAnchorMarker()
   marker.set({ left: 1, top: 37 })
   assert.deepEqual({ ...marker.getCenterPoint() }, { x: 1, y: 37 })
   assert.equal(marker.excludeFromExport, true)
@@ -84,7 +84,7 @@ test('a press on the selected shape keeps it as the target under other shapes', 
   assert.equal(target(above, [2, 2]), below, 'a press outside the selected shape')
   assert.equal(target(below, [10, 10], { shiftKey: true }), undefined, 'Shift pans')
 
-  const marker = createAnchorMarker(1)
+  const marker = createAnchorMarker()
   marker.set({ left: 10, top: 10 })
   marker.setCoords()
   const moved = box(5, 5, 10)

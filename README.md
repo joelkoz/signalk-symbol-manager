@@ -261,6 +261,11 @@ canvas** to push your edits back into the editor. The text is sanitized
 first, so any script / external reference / disallowed element is stripped
 before it lands on the canvas.
 
+The `width` and `height` in the source set the size of the symbol. When they change,
+the anchor keeps its place relative to the image: in the center it stays in the
+center, and on the bottom edge it stays there. If you only add room around the
+drawing, or change its proportions, check that the anchor is still where you want it.
+
 ### Saving
 
 **Save** sanitizes the SVG, checks that no other symbol uses the same aliases and
