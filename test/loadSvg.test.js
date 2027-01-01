@@ -337,6 +337,8 @@ async function assertClipsSurviveSaves(objects, body) {
     const ids = Array.from(svg.matchAll(/<clipPath id="([^"]+)"/g), ([, id]) => id)
     const references = Array.from(svg.matchAll(/clip-path="url\(#([^)]+)\)"/g), ([, id]) => id)
     assert.deepEqual(references.sort(), ids.sort(), body)
+    const all = Array.from(svg.matchAll(/ id="([^"]+)"/g), ([, id]) => id)
+    for (const id of ids) assert.equal(all.filter((other) => other === id).length, 1, `${id}: ${body}`)
     current = (await loadSvgObjects(svg)).objects
     assert.deepEqual(current.map(clipWidths), objects.map(clipWidths), body)
     placed(current).forEach((centers, i) => near(centers, placed(objects)[i], body, 0.01))
@@ -512,6 +514,14 @@ test('a file that is not a whole SVG does not load as an empty drawing', async (
     await assert.rejects(loadSvgObjects(svg), /not a valid SVG/, svg)
   }
   assert.deepEqual((await loadSvgObjects(wrap(''))).objects, [])
+})
+
+test('a shape does not keep an id that a saved clip path could get', async () => {
+  const nested = clipPath('a', 9, '', clippedBy('b')) + clipPath('b', 8) + shape(clippedBy('a'))
+  for (const prefix of ['INNER_CLIPPATH_', 'CLIPPATH_']) {
+    const { objects } = await loadSvgObjects(wrap(shape(`id="${prefix}12"`) + nested + shape('id="mine"')))
+    assert.deepEqual(objects.map(({ id }) => id).filter(Boolean), ['mine'])
+  }
 })
 
 test('text in a clip path stays where it is, and keeps its own clip path', async () => {

@@ -3,7 +3,7 @@
 
 import * as fabric from 'fabric'
 import { prepareClipPaths, rejectUnsupportedClipPaths } from './clipPaths'
-import './saveClipPaths'
+import { dropClipPathIds } from './saveClipPaths'
 
 // Fabric writes the position of a text on a <tspan> per line, but reads it from the
 // <text> only. Without a correction, a text it wrote comes back with its left baseline
@@ -30,6 +30,7 @@ export async function loadSvgObjects(svg: string) {
   const { objects, options } = await fabric.parseSVGDocument(doc)
   const loaded = objects.filter(Boolean) as fabric.FabricObject[]
   loaded.forEach(rejectUnsupportedClipPaths)
+  loaded.forEach(dropClipPathIds)
   return { objects: loaded, options }
 }
 

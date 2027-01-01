@@ -13,6 +13,14 @@ type Writer = {
 
 let lastId = 0
 
+// A shape keeps the id it had in the SVG. One that looks like the id of a saved clip path,
+// Fabric's or the ones here, could take its place. Nothing refers to it after loading.
+export function dropClipPathIds(object: fabric.FabricObject & { id?: string }) {
+  if (/^(INNER_)?CLIPPATH_\d+$/.test(object.id || '')) delete object.id
+  if (object instanceof fabric.Group) object.getObjects().forEach(dropClipPathIds)
+  if (object.clipPath) dropClipPathIds(object.clipPath as fabric.FabricObject)
+}
+
 // The clip paths inside this one. A clip path is placed relative to what it clips, and
 // that is also how a browser reads a clip-path on the shape in a <clipPath>.
 function writeInnerClipPaths(clipPath: Clip): string {
