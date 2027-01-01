@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0]
+
 ### Security
 - The visual editor now uses Fabric.js 7.4, which fixes two vulnerabilities in the
   SVG it writes (GHSA-hfvx-25r5-qc3w, high, and GHSA-w22m-hvvm-xmwx, moderate). In
