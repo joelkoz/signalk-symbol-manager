@@ -1,6 +1,6 @@
 {
   "name": "signalk-symbol-manager",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Create and manage chart symbols (icons for waypoints, notes, etc.)",
   "main": "plugin/index.js",
   "scripts": {
