@@ -2,7 +2,8 @@
 // from source goes through loadSvgObjects, so that text ends up where the SVG draws it.
 
 import * as fabric from 'fabric'
-import { prepareClipPaths } from './clipPaths'
+import { prepareClipPaths, rejectUnsupportedClipPaths } from './clipPaths'
+import { dropClipPathIds } from './saveClipPaths'
 
 // Fabric writes the position of a text on a <tspan> per line, but reads it from the
 // <text> only. Without a correction, a text it wrote comes back with its left baseline
@@ -21,9 +22,16 @@ fabric.classRegistry.setSVGClass(SvgText, 'text')
 
 export async function loadSvgObjects(svg: string) {
   const doc = new (fabric.getFabricWindow().DOMParser)().parseFromString(svg.trim(), 'text/xml')
+  // A parser doesn't throw. Without this, a damaged file would load as an empty drawing.
+  if (doc.documentElement?.localName !== 'svg' || doc.querySelector('parsererror')) {
+    throw new Error('It is not a valid SVG.')
+  }
   prepareClipPaths(doc)
   const { objects, options } = await fabric.parseSVGDocument(doc)
-  return { objects: objects.filter(Boolean) as fabric.FabricObject[], options }
+  const loaded = objects.filter(Boolean) as fabric.FabricObject[]
+  loaded.forEach(rejectUnsupportedClipPaths)
+  loaded.forEach(dropClipPathIds)
+  return { objects: loaded, options }
 }
 
 interface Line {

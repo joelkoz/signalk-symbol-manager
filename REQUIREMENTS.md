@@ -469,7 +469,8 @@ is reached, the "top" shape is selected again.
   drawable shapes, leaves the drawing unchanged.
 - zoom editor area
 - resize/scale the entire symbol
-- save back to the symbol library
+- save back to the symbol library. If the symbol could not be loaded into the editor,
+  Save and the drawing tools stay off, so that nothing replaces the stored SVG.
 - "Anchor point" should be visually represented on the editing screen,
   allowing a user to move a small icon to
   the point that is the anchor point. Moving this icon around the image
@@ -520,6 +521,13 @@ it, though: with a clip path it loops until the memory is full, also when a shap
 the group around it have the same clip path, which is valid. The editor therefore
 prepares every SVG it loads (`web/src/fabric/clipPaths.ts`), including symbols that
 are already stored.
+
+Fabric also doesn't write the clip path of a clip path, or the position of a text in
+one. `web/src/fabric/saveClipPaths.ts` adds both. Fabric can't combine a clip path that
+has several shapes with the clip paths of those shapes or of the groups around the
+clipped element, nor use a clip path on a `<clipPath>` and another on the shape in it.
+Saving would drop one of them, so the editor refuses to load such an SVG, as it does one
+that can't be parsed.
 
 The plugin should serve SVG with:
 

@@ -47,8 +47,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   icon, is removed.
 - A symbol with a clip path that refers to itself no longer freezes the editor. Nor does
   one that uses the same clip path on a shape and on the group around it.
-- A symbol in which the shape inside a clip path has a clip path of its own opens in the
-  editor. It used to give an error.
+- A clip path inside another one is kept when you save. Saving used to drop the inner one
+  without a warning, and a symbol in which the shape inside a clip path has a clip path
+  of its own gave an error instead of opening.
+  Fabric.js can't show a few rare combinations, such as a clip path with several shapes
+  that is clipped itself; those symbols still can't be edited.
+- Text used as a clip path keeps its position when you save.
+- If a symbol can't be loaded into the editor, because its file is damaged for example,
+  **Save** and the drawing tools are now turned off. Saving used to replace the symbol
+  with an empty one.
 
 ## [1.4.1]
 
