@@ -194,16 +194,18 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
     const { W, H } = dims.current
     const anchor = anchorRef.current
     if (anchor) fc.remove(anchor)
-    const svg = fc.toSVG({
-      width: `${W}`,
-      height: `${H}`,
-      viewBox: { x: 0, y: 0, width: W, height: H }
-    })
-    if (anchor) {
-      fc.add(anchor)
-      fc.requestRenderAll()
+    try {
+      return fc.toSVG({
+        width: `${W}`,
+        height: `${H}`,
+        viewBox: { x: 0, y: 0, width: W, height: H }
+      })
+    } finally {
+      if (anchor) {
+        fc.add(anchor)
+        fc.requestRenderAll()
+      }
     }
-    return svg
   }
 
   const refreshPreview = () => setPreviewSvg(exportSvg())
@@ -637,11 +639,14 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
           anchorY: m.anchorY === '' ? String(round(ay)) : m.anchorY
         }))
         applyView(1)
-        setReady(true)
         refreshPreview()
         recordHistory() // baseline state
+        setReady(true) // last: what does not load must not be saved over the symbol
       } catch (e) {
-        setError(`Could not load SVG into the editor: ${(e as Error).message}`)
+        if (disposed) return
+        setError(
+          `This symbol can't be edited here, because its SVG could not be loaded. ${(e as Error).message}`
+        )
       }
     })()
 
@@ -933,15 +938,15 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
   }
 
   const save = async () => {
-    const svg = exportSvg()
-    const payload = buildPayload(meta, svg, config)
-    if (typeof payload === 'string') {
-      setError(payload)
-      return
-    }
+    if (!ready) return
     setError(null)
     setBusy(true)
     try {
+      const payload = buildPayload(meta, exportSvg(), config)
+      if (typeof payload === 'string') {
+        setError(payload)
+        return
+      }
       if (draft.mode === 'create') await api.create(payload)
       else await api.update(draft.uuid!, payload)
       onSaved()
@@ -982,7 +987,7 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
         <button
           className="primary tip"
           onClick={save}
-          disabled={busy}
+          disabled={busy || !ready}
           aria-label="Sanitize and save the symbol to the library"
         >
           {busy ? 'Saving…' : 'Save'}
@@ -1001,19 +1006,20 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
         <div className="editor-canvas-col">
           <div className="eb-editor">
             <div className="tool-bar">
-              <button onClick={() => addShape('rect')} className="tip" aria-label="Add a rectangle">▭</button>
-              <button onClick={() => addShape('circle')} className="tip" aria-label="Add a circle">◯</button>
-              <button onClick={() => addShape('line')} className="tip" aria-label="Add a line">╱</button>
-              <button onClick={() => addShape('arrow')} className="tip" aria-label="Add an arrow">→</button>
-              <button onClick={() => addShape('text')} className="tip" aria-label="Add a text label">T</button>
+              <button onClick={() => addShape('rect')} disabled={!ready} className="tip" aria-label="Add a rectangle">▭</button>
+              <button onClick={() => addShape('circle')} disabled={!ready} className="tip" aria-label="Add a circle">◯</button>
+              <button onClick={() => addShape('line')} disabled={!ready} className="tip" aria-label="Add a line">╱</button>
+              <button onClick={() => addShape('arrow')} disabled={!ready} className="tip" aria-label="Add an arrow">→</button>
+              <button onClick={() => addShape('text')} disabled={!ready} className="tip" aria-label="Add a text label">T</button>
               <button
                 onClick={() => (drawing ? cancelPolygon() : beginPolygon())}
+                disabled={!ready}
                 className={drawing ? 'tip active' : 'tip'}
                 aria-label="Draw a polygon / polyline: click each point; double-click to finish as a line, or click the start point to close the shape"
               >
                 ⬠
               </button>
-              <button onClick={onImportClick} className="tip" aria-label="Import an external SVG file as a shape">
+              <button onClick={onImportClick} disabled={!ready} className="tip" aria-label="Import an external SVG file as a shape">
                 Import
               </button>
               <span className="tool-sep" />
@@ -1086,6 +1092,7 @@ export function FabricEditor({ draft, config, onSaved, onCancel }: Props) {
             <button
               className="link tip"
               onClick={showSource ? () => setShowSource(false) : openSource}
+              disabled={!ready}
               aria-label="View or edit the raw SVG markup (sanitized when applied)"
             >
               {showSource ? 'Hide' : 'View / edit'} SVG source

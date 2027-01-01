@@ -7,6 +7,8 @@
 // clip path too, its own or one inherited from the groups around the owner, it goes on
 // with that one. It finds the owner by its clip-path attribute, from the inside out.
 
+import * as fabric from 'fabric'
+
 const SHAPES = 'path, circle, polygon, polyline, ellipse, rect, line, image, text'
 
 export function prepareClipPaths(doc: Document) {
@@ -206,18 +208,39 @@ function markNestedClipPaths(doc: Document) {
       if (next) clipPaths.add(next)
       continue
     }
-    // Fabric uses the clip path of the shape now, and not the one of the <clipPath>.
+    // Fabric would use only one of the two, and saving would drop the other.
+    if (next) throw new Error('A clip path and the shape in it both have a clip path.')
 
     let transform = ''
     for (let el = clipped; clipPath.contains(el); el = el.parentElement!) {
       transform = `${el.getAttribute('transform') || ''} ${transform}`
     }
     if (transform.trim()) {
-      const original = originals.get(clipPathId(clipped))!
-      const copy = copyClipPath(doc, clipped, original)
-      copy.setAttribute('transform', `${transform}${original.getAttribute('transform') || ''}`)
+      // The whole chain is placed relative to the shape.
+      let el = clipped
+      let original = originals.get(clipPathId(el))
+      while (original) {
+        el = copyClipPath(doc, el, original)
+        el.setAttribute('transform', `${transform}${original.getAttribute('transform') || ''}`)
+        original = originals.get(clipPathId(el))
+      }
     }
     clipPaths.add(clipPathOf(doc, clipped)!)
-    if (!next) clipPath.setAttribute('clip-path', clipped.getAttribute('clip-path')!)
+    clipPath.setAttribute('clip-path', clipped.getAttribute('clip-path')!)
   }
+}
+
+// Fabric can't clip a clip path with more than one shape, and ignores the clip paths of
+// those shapes. Saving would drop them, so an SVG that has any can't be edited.
+export function rejectUnsupportedClipPaths(object: fabric.FabricObject) {
+  const { clipPath } = object
+  if (!clipPath) return
+  if (
+    clipPath instanceof fabric.Group &&
+    // What is left of a reference that Fabric has not followed
+    clipPath.getObjects().some((shape) => typeof shape.clipPath === 'string')
+  ) {
+    throw new Error('A clip path with several shapes is combined with another clip path.')
+  }
+  rejectUnsupportedClipPaths(clipPath as fabric.FabricObject)
 }

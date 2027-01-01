@@ -324,7 +324,23 @@ async function loadClipped(body) {
     }
   }
   assert.deepEqual(results[0].map(clipWidths), results[1].map(clipWidths))
+  await assertClipsSurviveSaves(results[0], body)
   return results[0]
+}
+
+// What is saved has every clip path, with a reference to it, and opens the same.
+async function assertClipsSurviveSaves(objects, body) {
+  const placed = (all) => all.map((o) => clipCenters(o, o.calcTransformMatrix()))
+  let current = objects
+  for (let save = 0; save < 3; save++) {
+    const svg = sanitizeSvg(wrap(current.map((o) => o.toSVG()).join('')), { maxBytes: 1e6 }).svg
+    const ids = Array.from(svg.matchAll(/<clipPath id="([^"]+)"/g), ([, id]) => id)
+    const references = Array.from(svg.matchAll(/clip-path="url\(#([^)]+)\)"/g), ([, id]) => id)
+    assert.deepEqual(references.sort(), ids.sort(), body)
+    current = (await loadSvgObjects(svg)).objects
+    assert.deepEqual(current.map(clipWidths), objects.map(clipWidths), body)
+    placed(current).forEach((centers, i) => near(centers, placed(objects)[i], body, 0.01))
+  }
 }
 
 // The width of every clip path that applies to the object, from the inside out.
@@ -451,6 +467,65 @@ test('valid clip paths still apply, nested ones too', async () => {
   assert.deepEqual([red.fill, red.stroke], ['red', 'blue'])
 })
 
+test('a clip path that is a <path> keeps the clip path inside it in place', async () => {
+  const path = (id, d, attributes = '') => `<clipPath id="${id}"><path d="${d}" ${attributes}/></clipPath>`
+  const clipped = shape(clippedBy('a'))
+  const cases = [
+    [path('a', 'M5 5H30V30H5Z', clippedBy('b')) + clipPath('b', 8) + clipped, [[25, 8]]],
+    [path('a', 'M5 5H30V30H5Z', `transform="rotate(20) scale(-1 2)" ${clippedBy('b')}`) +
+      path('b', 'M15 2H45V40H15Z', clippedBy('c')) + path('c', 'M1 7L9 3L12 30Z') + clipped, [[25, 30, 11]]],
+    [clipPath('a', 9, '', clippedBy('b')) + path('b', 'M15 2H45V40H15Z') + clipped, [[9, 30]]],
+    // How Cairo and Illustrator write them
+    [`${path('a', 'M5 5H30V30H5Z')}${path('b', 'M15 2H45V40H15Z')}` +
+      `<g ${clippedBy('a')}><g ${clippedBy('b')}>${shape()}</g></g>`, [[30, 25]]],
+    [`<defs><path id="s" d="M5 5H30V30H5Z"/></defs>${path('b', 'M15 2H45V40H15Z')}` +
+      `<clipPath id="a" ${clippedBy('b')}><use href="#s"/></clipPath>${clipped}`, [[25, 30]]]
+  ]
+  for (const [body, expected] of cases) {
+    assert.deepEqual((await loadClipped(body)).map(clipWidths), expected, body)
+  }
+})
+
+test('an SVG with clip paths that would be lost does not load', async () => {
+  const two = '<clipPath id="a"><rect width="5" height="9"/><rect x="6" width="3" height="9"/></clipPath>'
+  const b = clipPath('b', 8)
+  for (const body of [
+    `${two}${b}<g ${clippedBy('b')}>${shape(clippedBy('a'))}</g>`,
+    two.replace('<rect', `<rect ${clippedBy('b')}`) + b + shape(clippedBy('a')),
+    two.replace('<clipPath', `<clipPath ${clippedBy('b')}`) + b + shape(clippedBy('a'))
+  ]) {
+    await assert.rejects(loadSvgObjects(wrap(body)), /several shapes/, body)
+  }
+  await assert.rejects(
+    loadSvgObjects(
+      wrap(clipPath('a', 9, clippedBy('b'), clippedBy('c')) + b + clipPath('c', 7) + shape(clippedBy('a')))
+    ),
+    /both have a clip path/
+  )
+  const inside = two + clipPath('b', 8, clippedBy('a')) + shape(clippedBy('b'))
+  assert.deepEqual((await loadClipped(inside)).map(clipWidths), [[8, 10]])
+})
+
+test('a file that is not a whole SVG does not load as an empty drawing', async () => {
+  const whole = wrap(shape())
+  for (const svg of ['', ' ', whole.slice(0, -10), '<html><body>Log in</body></html>', 'nonsense']) {
+    await assert.rejects(loadSvgObjects(svg), /not a valid SVG/, svg)
+  }
+  assert.deepEqual((await loadSvgObjects(wrap(''))).objects, [])
+})
+
+test('text in a clip path stays where it is, and keeps its own clip path', async () => {
+  const text = (attributes) => `<clipPath id="a"><text x="3" y="20" ${attributes}>Hello</text></clipPath>`
+  const cases = [
+    [text(''), [[40]]],
+    [text('transform="translate(5 2) rotate(30) scale(2 1)"'), [[40]]],
+    [text(`transform="rotate(30)" ${clippedBy('b')}`) + clipPath('b', 8), [[40, 8]]]
+  ]
+  for (const [body, expected] of cases) {
+    assert.deepEqual((await loadClipped(body + shape(clippedBy('a')))).map(clipWidths), expected, body)
+  }
+})
+
 test('the same clip path in two nested groups applies where each group is', async () => {
   const [object] = await loadClipped(
     clipPath('a', 9) +
@@ -468,6 +543,14 @@ test('a clip path on the shape in a clip path follows the transforms of that sha
   // a: 1 + 2 * 4.5; b: 1 + 2 * (3 + 4); c: 1 + 2 * (3 + 3.5)
   near(clipCenters(object, object.calcTransformMatrix()), [10, 11, 15, 21, 14, 21], 'clip paths')
 
+  // The same, with c on the <clipPath> b: it follows a, but not the shape in b.
+  const [chain] = await loadClipped(
+    clipPath('a', 9, 'transform="translate(1 2)"', `transform="scale(2)" ${clippedBy('b')}`) +
+      clipPath('b', 8, clippedBy('c'), 'transform="translate(0 5)"') +
+      clipPath('c', 7) + shape(clippedBy('a'))
+  )
+  near(clipCenters(chain, chain.calcTransformMatrix()), [10, 11, 9, 21, 8, 11], 'chain')
+
   // The same transforms, in styles
   const [styled] = await loadClipped(
     '<style>#a { transform: translate(1 2) } .scaled { fill: red; transform: scale(2) }</style>' +
@@ -483,7 +566,9 @@ test('a long chain of clip paths does not take longer than its length', async ()
   let body = shape(clippedBy('c0'))
   for (let i = 0; i < length; i++) {
     const next = i < length - 1 ? clippedBy(`c${i + 1}`) : ''
-    body += clipPath(`c${i}`, 9, next, `transform="translate(1 0)" ${next}`)
+    body += i % 2
+      ? clipPath(`c${i}`, 9, next)
+      : clipPath(`c${i}`, 9, '', `transform="translate(1 0)" ${next}`)
   }
   const start = process.cpuUsage()
   const [object] = await loadClipped(body)
